@@ -1267,6 +1267,10 @@ int main(void) {
 #ifdef ANALOG_SERVO_HAS_UART
   UsartInit();
 #endif
+#ifdef ANALOG_SERVO_MONITOR_UART
+  MonitorUartInit();   /* second, dedicated telemetry transport -- runs
+                           alongside composite USB, not instead of it */
+#endif
 
   sPositionTargetAccum = EncoderGetPositionCounts();
   sLastCycles = DWT->CYCCNT;

@@ -6,6 +6,9 @@
 #include "Excitation.h"
 #include "usbd_cdc_composite_if.h"
 #include "usbd_cdc_composite.h"
+#ifdef ANALOG_SERVO_MONITOR_UART
+#include "usart.h"
+#endif
 #include <stdint.h>
 #include <stddef.h>
 #include "TinyFormat.h"
@@ -90,6 +93,10 @@ static MonitorFrame sFrame;
 static uint32_t     sTickCounter;
 static int          sEnabled;
 static volatile int sPending;
+#ifdef ANALOG_SERVO_MONITOR_UART
+static int           sUartSentThisFrame;   /* per-transport completion latch -- see
+                                                TransmitFrame()'s comment below */
+#endif
 
 /* Rolling flight-recorder history -- see Monitor.h's MonitorDumpHistory()
  * comment. MONITOR_HISTORY_LEN*sizeof(MonitorFrame) = 300*44 = 13200 B on
@@ -182,6 +189,9 @@ void MonitorInit(void) {
   sRxHead = 0U;
   sRxTail = 0U;
   sSchemaPending = 0;
+#ifdef ANALOG_SERVO_MONITOR_UART
+  sUartSentThisFrame = 0;
+#endif
   /* sFreezePostTicks and sSchemaJson/sSchemaBuilt deliberately NOT reset
    * here -- the former is a configured setting (`set
    * monitor.post_trigger_ticks`), not per-run state; the latter is a pure
@@ -341,15 +351,44 @@ void MonitorTick(void) {
 
   sFrame = frame;
   sPending = 1;
+#ifdef ANALOG_SERVO_MONITOR_UART
+  sUartSentThisFrame = 0;
+#endif
 }
 
 /* Shared by the live-frame path, the history-dump path, and the schema
- * reply below. Returns 1 once fully sent (caller may move on), 0 if the
- * caller should retry the SAME bytes next poll (USB still busy) -- so
- * `data` must stay valid/unchanged across retries, which is why the
- * schema reply is served out of the persistent cached buffer rather than
- * a stack-local copy. */
+ * reply below. Returns 1 once fully sent on every compiled-in transport
+ * (caller may move on), 0 if the caller should retry the SAME bytes next
+ * poll (composite USB still busy) -- so `data` must stay valid/unchanged
+ * across retries, which is why the schema reply is served out of the
+ * persistent cached buffer rather than a stack-local copy. UART and
+ * composite USB are independent transports: neither one's readiness may
+ * gate the other's send. */
 static int TransmitBytes(const uint8_t *data, uint16_t len) {
+#ifdef ANALOG_SERVO_MONITOR_UART
+  /* Its OWN dedicated UART (USART1/PA9, MONITOR_UART_BAUD_RATE) -- see
+   * usart.h. Blocking call (HAL_UART_Transmit, well under 1ms even for the
+   * ~1KB schema reply at MONITOR_UART_BAUD_RATE -- brief enough not to
+   * matter from the main superloop, not the 1kHz tick ISR).
+   *
+   * Deliberately BEFORE the composite-USB block below, and guarded by its
+   * own sUartSentThisFrame latch rather than folded into the shared
+   * `sPending` gate: a USB CDC port that's compiled in but never
+   * enumerates must never block this transport from running at all. If
+   * the USB block's `return` on pClassData==NULL ran first, it would skip
+   * this whole function every poll, with no visible symptom beyond "PA9
+   * never toggles." sUartSentThisFrame is reused as-is for the live path,
+   * the dump path, AND the schema reply -- only one of those is ever
+   * actually in flight at a time (MonitorPoll() gives the schema reply
+   * top priority, then the dump, then live), so there's no ambiguity
+   * about which send it's tracking "sent" for -- see each caller's own
+   * `sUartSentThisFrame = 0` reset at the point it queues something new. */
+  if (!sUartSentThisFrame) {
+    MonitorUartTransmit(data, len);
+    sUartSentThisFrame = 1;
+  }
+#endif
+
   /* USBD_COMPOSITE_CDC_SetTxBuffer derefs pClassData with no NULL check
    * (safe at every OTHER call site because it's only ever called from the
    * class driver's own Init(), after pClassData is allocated) -- this is a
@@ -384,7 +423,12 @@ static void ProcessRxCommands(void) {
     switch (b) {
       case '1': MonitorSetEnabled(1); break;
       case '0': MonitorSetEnabled(0); break;
-      case '?': sSchemaPending = 1; break;
+      case '?':
+        sSchemaPending = 1;
+#ifdef ANALOG_SERVO_MONITOR_UART
+        sUartSentThisFrame = 0;   /* fresh send, fresh per-transport state -- see TransmitBytes() */
+#endif
+        break;
       default: break;   /* unrecognized -- ignored; no error channel exists on this wire */
     }
   }
@@ -407,6 +451,9 @@ void MonitorPoll(void) {
     if (sDumpFramesRemaining == 0U) { sDumpActive = 0; return; }
     if (!TransmitFrame(&sHistory[sDumpReadIndex])) return;   /* busy -- retry this
                                                                   same frame next poll */
+#ifdef ANALOG_SERVO_MONITOR_UART
+    sUartSentThisFrame = 0;
+#endif
     sDumpReadIndex = (sDumpReadIndex + 1U) % MONITOR_HISTORY_LEN;
     sDumpFramesRemaining--;
     return;
@@ -421,6 +468,9 @@ void MonitorDumpHistory(void) {
   if (sDumpActive) return;   /* already dumping -- ignore a re-trigger */
   sDumpFramesRemaining = sHistoryCount;
   if (sDumpFramesRemaining == 0U) return;   /* nothing recorded yet this boot */
+#ifdef ANALOG_SERVO_MONITOR_UART
+  sUartSentThisFrame = 0;   /* fresh frame, fresh per-transport send state */
+#endif
   /* Oldest-first chronological order: before the buffer has wrapped
    * (sHistoryCount < MONITOR_HISTORY_LEN), the oldest frame is still at
    * index 0; once wrapped, the oldest is whatever sHistoryHead is about

@@ -38,3 +38,45 @@ void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart) {
   ProtocolRxFromIsrUart(&sRxByte, 1U);
   HAL_UART_Receive_IT(&hUart1, &sRxByte, 1);
 }
+
+#ifdef ANALOG_SERVO_MONITOR_UART
+/* Monitor telemetry's own dedicated UART -- USART1, PA9, TX-only. A
+ * separate peripheral from hUart1/USART2 above specifically so the CLI
+ * stays at a normal 115200 regardless of whatever rate telemetry needs --
+ * see usart.h and docs/monitor-protocol.md. */
+static UART_HandleTypeDef sMonitorUart;
+
+#ifndef MONITOR_UART_BAUD_RATE
+#define MONITOR_UART_BAUD_RATE 2000000U   /* see platformio.ini's
+                                              env:analog_servo_monitor_uart --
+                                              32MHz SYSCLK / 16x oversampling
+                                              caps the max achievable baud at
+                                              clock/16 = 2,000,000 exactly;
+                                              2,500,000 would need
+                                              USARTDIV < 1, which
+                                              HAL_UART_Init() doesn't reject,
+                                              it just programs a BRR that
+                                              doesn't correspond to the
+                                              requested baud at all. */
+#endif
+
+void MonitorUartInit(void) {
+  __HAL_RCC_USART1_CLK_ENABLE();
+
+  sMonitorUart.Instance = USART1;
+  sMonitorUart.Init.BaudRate = MONITOR_UART_BAUD_RATE;
+  sMonitorUart.Init.WordLength = UART_WORDLENGTH_8B;
+  sMonitorUart.Init.StopBits = UART_STOPBITS_1;
+  sMonitorUart.Init.Parity = UART_PARITY_NONE;
+  sMonitorUart.Init.Mode = UART_MODE_TX;   /* TX only -- telemetry is one-way
+                                               device->host, no RX pin claimed */
+  sMonitorUart.Init.HwFlowCtl = UART_HWCONTROL_NONE;
+  sMonitorUart.Init.OverSampling = UART_OVERSAMPLING_16;
+  if (HAL_UART_Init(&sMonitorUart) != HAL_OK) Error_Handler();
+  /* No NVIC/RX interrupt setup -- TX-only, nothing to receive. */
+}
+
+void MonitorUartTransmit(const uint8_t *data, uint16_t len) {
+  HAL_UART_Transmit(&sMonitorUart, (uint8_t *)data, len, 100U);
+}
+#endif
