@@ -23,7 +23,18 @@ void UsartInit(void) {
   hUart1.Init.OverSampling = UART_OVERSAMPLING_16;
   if (HAL_UART_Init(&hUart1) != HAL_OK) Error_Handler();
 
-  HAL_NVIC_SetPriority(USART2_IRQn, 2, 0);
+  /* Priority 0 -- strictly above TIM6's control tick (priority 1, tim_l1.c),
+   * not the HAL-default-ish 2 this used to sit at. At 115200 baud a byte is
+   * ~87us; TIM6's AppControlTick() fires unconditionally every 1ms and used
+   * to be able to delay this ISR's RXNE service past the next byte's
+   * arrival, overrunning (silently dropping) it -- no HAL_UART_ErrorCallback
+   * override here to even notice. Symptom was never garbled bytes, always a
+   * clean but wrong response (e.g. "version" losing its lead byte(s) and
+   * reading as an unrecognized command) -- a transport-level corruption
+   * theory would predict garbage, not that. This ISR's own work (copy one
+   * byte, re-arm) is trivial, so letting it preempt TIM6 costs the control
+   * loop nothing worth measuring. */
+  HAL_NVIC_SetPriority(USART2_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(USART2_IRQn);
 
   HAL_UART_Receive_IT(&hUart1, &sRxByte, 1);
