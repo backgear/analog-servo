@@ -63,7 +63,9 @@ void AppConfigDefaults(void) {}
 void AppPolarityLearn(void) {}
 int  AppPolarityLearnBusy(void) { return 0; }
 int     AppGetPolarityLearnFailed(void) { return 0; }
+int     AppGetPolarityLearnAsymmetric(void) { return 0; }
 int32_t AppGetPolarityLearnMovedCounts(void) { return 0; }
+int32_t AppGetPolarityLearnMovedCountsReverse(void) { return 0; }
 void    AppAutotuneStartRelay(int32_t a, uint32_t m) { (void)a; (void)m; }
 void    AppAutotuneStop(void) {}
 int     AppAutotuneBusy(void) { return 0; }

@@ -139,13 +139,18 @@ static uint32_t    sLastCycles = 0;
 #define POLARITY_LEARN_TEST_TORQUE    (TORQUE_FULL_SCALE / 3)
 #define POLARITY_LEARN_DURATION_TICKS 200   /* ~200ms @ 1kHz */
 static int      sLearningActive = 0;
+static int      sLearningPhase = 0;          /* 0 = forward (+torque), 1 = reverse (-torque) */
 static int32_t  sLearningTicksRemaining = 0;
 static int32_t  sLearningStartPosition = 0;
 static int      sLearningFailed = 0;         /* last attempt rejected for insufficient
-                                                 movement (see Polarity.h) -- does NOT
+                                                 movement or severe forward/reverse
+                                                 asymmetry (see Polarity.h) -- does NOT
                                                  clear or overwrite a previously-learned
                                                  sConfig.polarityLearned/polaritySign */
-static int32_t  sLearningLastMovedCounts = 0;
+static int      sLearningAsymmetric = 0;     /* last FAILED attempt failed specifically on
+                                                 asymmetry, not plain no-motion */
+static int32_t  sLearningLastMovedCounts = 0;     /* forward-phase movement */
+static int32_t  sLearningMovedReverse = 0;        /* reverse-phase movement */
 
 static OutputTopology sOutputTopology = OUTPUT_TOPOLOGY_ANALOG_TORQUE;
 
@@ -467,13 +472,17 @@ void AppPolarityLearn(void) {
    * supposed to get. */
   FaultClear();
   sLearningActive = 1;
+  sLearningPhase = 0;
   sLearningTicksRemaining = POLARITY_LEARN_DURATION_TICKS;
   sLearningStartPosition = EncoderGetPositionCounts();
   sLearningFailed = 0;   /* clear any stale failure from a previous attempt */
+  sLearningAsymmetric = 0;
 }
 int     AppPolarityLearnBusy(void) { return sLearningActive; }
 int     AppGetPolarityLearnFailed(void) { return sLearningFailed; }
+int     AppGetPolarityLearnAsymmetric(void) { return sLearningAsymmetric; }
 int32_t AppGetPolarityLearnMovedCounts(void) { return sLearningLastMovedCounts; }
+int32_t AppGetPolarityLearnMovedCountsReverse(void) { return sLearningMovedReverse; }
 
 #ifdef ANALOG_SERVO_TWO_PHASE_DRIVE
 void AppCommutationLearn(void) {
@@ -758,25 +767,44 @@ void AppControlTick(void) {
     sMotionValid = 0;
     ControlSetTorqueScale(CONTROL_TORQUE_SCALE_FULL_Q8);   /* doesn't run ControlTick, but keep
                                                              it correct-by-construction */
-    torqueCommand = POLARITY_LEARN_TEST_TORQUE;
+    torqueCommand = (sLearningPhase == 0) ? POLARITY_LEARN_TEST_TORQUE : -POLARITY_LEARN_TEST_TORQUE;
     sLearningTicksRemaining--;
     if (sLearningTicksRemaining <= 0) {
       int32_t moved = EncoderGetPositionCounts() - sLearningStartPosition;
-      sLearningLastMovedCounts = moved;
-      int8_t sign;
-      if (PolarityLearnEvaluate(moved, &sign)) {
-        sConfig.polarityLearned = 1;
-        sConfig.polaritySign = sign;
-        sLearningFailed = 0;
+      if (sLearningPhase == 0) {
+        /* Forward phase done -- swap to the reverse phase with a fresh
+         * window, same torque magnitude, opposite sign. This tick's
+         * torqueCommand (just computed above, still the forward value)
+         * stays as-is; the reverse value takes effect starting next tick. */
+        sLearningLastMovedCounts = moved;
+        sLearningPhase = 1;
+        sLearningTicksRemaining = POLARITY_LEARN_DURATION_TICKS;
+        sLearningStartPosition = EncoderGetPositionCounts();
       } else {
-        /* No meaningful motion observed -- almost certainly a disconnected/
-         * seized motor or an unplugged encoder. Don't silently accept a
-         * bogus default sign; leave any previously-learned value untouched
-         * and flag the failure (output.polarity_failed) for the host to see. */
-        sLearningFailed = 1;
+        sLearningMovedReverse = moved;
+        int8_t sign;
+        int asymmetric;
+        if (PolarityLearnEvaluate(sLearningLastMovedCounts, sLearningMovedReverse, &sign, &asymmetric)) {
+          sConfig.polarityLearned = 1;
+          sConfig.polaritySign = sign;
+          sLearningFailed = 0;
+          sLearningAsymmetric = 0;
+        } else {
+          /* Either no meaningful motion one (or both) directions -- almost
+           * certainly a disconnected/seized motor or an unplugged encoder --
+           * or both directions moved enough individually but severely
+           * asymmetrically, e.g. a Hall-sequencing wiring fault on an
+           * external BLDC drive (moves fine one way, weak/dead the other).
+           * Don't silently accept a bogus default sign; leave any
+           * previously-learned value untouched and flag the failure
+           * (output.polarity_failed, output.polarity_asymmetric) for the
+           * host to see. */
+          sLearningFailed = 1;
+          sLearningAsymmetric = asymmetric;
+        }
+        sLearningActive = 0;
+        torqueCommand = 0;
       }
-      sLearningActive = 0;
-      torqueCommand = 0;
     }
 #ifdef ANALOG_SERVO_TWO_PHASE_DRIVE
   } else if (sCommLearningActive) {
@@ -1042,6 +1070,15 @@ void AppControlTick(void) {
     if (ExcitationActive() || ExcitationSample()) {
       ExcitationStop(4);
       (void)ExcitationTick(0, 0, 0); /* clear unapplied sample without misreporting clipping */
+    }
+    if (sLearningActive) {
+      /* ditto for polarity-learn -- without this, a fault latching during
+       * the forward phase would force output to zero (OutputForceSafe()
+       * below) while the state machine still sailed into the reverse
+       * phase, making its "didn't move" measurement meaningless rather
+       * than a real finding. */
+      sLearningActive = 0;
+      sLearningFailed = 1;
     }
     OutputForceSafe();
     IndicatorSetState(INDICATOR_FAULT);

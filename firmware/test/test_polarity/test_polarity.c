@@ -1,10 +1,13 @@
 /*
  * Native unit tests for the polarity-learn pass/fail decision (Polarity.c).
  * Pure fixed-point math, no HAL/mocks needed at all. PolarityLearnEvaluate
- * requires a minimum movement magnitude before trusting the observed sign
- * -- a disconnected motor, a seized shaft, or an unplugged encoder all
- * observe zero movement, and must NOT "succeed" by silently defaulting
- * the sign to +1.
+ * requires a minimum movement magnitude in BOTH directions before trusting
+ * the observed sign -- a disconnected motor, a seized shaft, or an unplugged
+ * encoder all observe zero movement, and must NOT "succeed" by silently
+ * defaulting the sign to +1 -- and also rejects a pair of movements that are
+ * both individually large enough but severely asymmetric (e.g. a
+ * Hall-sequencing wiring fault on an external BLDC drive: moves fine one
+ * way, weak/dead the other).
  * Run: pio test -e native
  */
 #include <unity.h>
@@ -68,7 +71,9 @@ void AppConfigDefaults(void) {}
 void AppPolarityLearn(void) {}
 int     AppPolarityLearnBusy(void) { return 0; }
 int     AppGetPolarityLearnFailed(void) { return 0; }
+int     AppGetPolarityLearnAsymmetric(void) { return 0; }
 int32_t AppGetPolarityLearnMovedCounts(void) { return 0; }
+int32_t AppGetPolarityLearnMovedCountsReverse(void) { return 0; }
 void    AppAutotuneStartRelay(int32_t a, uint32_t m) { (void)a; (void)m; }
 void    AppAutotuneStop(void) {}
 int     AppAutotuneBusy(void) { return 0; }
@@ -129,49 +134,108 @@ void tearDown(void) {}
 
 static void test_no_movement_fails(void) {
   int8_t sign = 0;
-  TEST_ASSERT_FALSE(PolarityLearnEvaluate(0, &sign));
+  int asymmetric = 0;
+  TEST_ASSERT_FALSE(PolarityLearnEvaluate(0, 0, &sign, &asymmetric));
+  TEST_ASSERT_FALSE(asymmetric);
 }
 
 static void test_tiny_jitter_fails(void) {
-  /* Below the threshold -- e.g. encoder noise/backlash with no real motion,
-   * still must not report success. */
+  /* Below the threshold in one (or both) directions -- e.g. encoder
+   * noise/backlash with no real motion, still must not report success. This
+   * is a no-motion failure, not an asymmetry one. */
   int8_t sign = 0;
-  TEST_ASSERT_FALSE(PolarityLearnEvaluate(POLARITY_LEARN_MIN_MOVEMENT_COUNTS - 1, &sign));
-  TEST_ASSERT_FALSE(PolarityLearnEvaluate(-(POLARITY_LEARN_MIN_MOVEMENT_COUNTS - 1), &sign));
+  int asymmetric = 0;
+  TEST_ASSERT_FALSE(PolarityLearnEvaluate(POLARITY_LEARN_MIN_MOVEMENT_COUNTS - 1,
+                                           POLARITY_LEARN_MIN_MOVEMENT_COUNTS - 1, &sign, &asymmetric));
+  TEST_ASSERT_FALSE(asymmetric);
+  TEST_ASSERT_FALSE(PolarityLearnEvaluate(-(POLARITY_LEARN_MIN_MOVEMENT_COUNTS - 1),
+                                           -(POLARITY_LEARN_MIN_MOVEMENT_COUNTS - 1), &sign, &asymmetric));
+  TEST_ASSERT_FALSE(asymmetric);
+}
+
+static void test_one_direction_below_threshold_fails_not_asymmetric(void) {
+  /* Forward moves plenty, reverse barely moves at all -- still a no-motion
+   * failure (that direction didn't clear the minimum), not flagged as
+   * "asymmetric" (which is reserved for two directions that BOTH cleared
+   * the minimum but differ too much). */
+  int8_t sign = 0;
+  int asymmetric = 0;
+  TEST_ASSERT_FALSE(PolarityLearnEvaluate(1000, POLARITY_LEARN_MIN_MOVEMENT_COUNTS - 1, &sign, &asymmetric));
+  TEST_ASSERT_FALSE(asymmetric);
 }
 
 static void test_at_threshold_succeeds(void) {
   int8_t sign = 0;
-  TEST_ASSERT_TRUE(PolarityLearnEvaluate(POLARITY_LEARN_MIN_MOVEMENT_COUNTS, &sign));
+  int asymmetric = 0;
+  TEST_ASSERT_TRUE(PolarityLearnEvaluate(POLARITY_LEARN_MIN_MOVEMENT_COUNTS,
+                                          POLARITY_LEARN_MIN_MOVEMENT_COUNTS, &sign, &asymmetric));
   TEST_ASSERT_EQUAL_INT(1, sign);
+  TEST_ASSERT_FALSE(asymmetric);
 }
 
 static void test_positive_movement_gives_positive_sign(void) {
   int8_t sign = 0;
-  TEST_ASSERT_TRUE(PolarityLearnEvaluate(1000, &sign));
+  int asymmetric = 0;
+  TEST_ASSERT_TRUE(PolarityLearnEvaluate(1000, -1000, &sign, &asymmetric));
   TEST_ASSERT_EQUAL_INT(1, sign);
+  TEST_ASSERT_FALSE(asymmetric);
 }
 
 static void test_negative_movement_gives_negative_sign(void) {
   int8_t sign = 0;
-  TEST_ASSERT_TRUE(PolarityLearnEvaluate(-1000, &sign));
+  int asymmetric = 0;
+  TEST_ASSERT_TRUE(PolarityLearnEvaluate(-1000, 1000, &sign, &asymmetric));
   TEST_ASSERT_EQUAL_INT(-1, sign);
+  TEST_ASSERT_FALSE(asymmetric);
 }
 
 static void test_negative_at_threshold_succeeds(void) {
   int8_t sign = 0;
-  TEST_ASSERT_TRUE(PolarityLearnEvaluate(-POLARITY_LEARN_MIN_MOVEMENT_COUNTS, &sign));
+  int asymmetric = 0;
+  TEST_ASSERT_TRUE(PolarityLearnEvaluate(-POLARITY_LEARN_MIN_MOVEMENT_COUNTS,
+                                          POLARITY_LEARN_MIN_MOVEMENT_COUNTS, &sign, &asymmetric));
   TEST_ASSERT_EQUAL_INT(-1, sign);
+  TEST_ASSERT_FALSE(asymmetric);
+}
+
+static void test_severe_asymmetry_fails_and_flags_asymmetric(void) {
+  /* Both directions individually clear the minimum, but reverse is far
+   * weaker than forward (bench scenario: a Hall-sequencing wiring fault on
+   * an external BLDC drive -- moves fine one way, severely weak the
+   * other). Must reject the sign AND distinguish this from a plain
+   * no-motion failure. */
+  int8_t sign = 99;
+  int asymmetric = 0;
+  int32_t moved_forward = 20000;
+  int32_t moved_reverse = 20000 / (POLARITY_LEARN_ASYMMETRY_RATIO + 1);  /* just past the ratio */
+  TEST_ASSERT_FALSE(PolarityLearnEvaluate(moved_forward, -moved_reverse, &sign, &asymmetric));
+  TEST_ASSERT_TRUE(asymmetric);
+  TEST_ASSERT_EQUAL_INT(99, sign);   /* untouched on failure */
+}
+
+static void test_mild_asymmetry_within_ratio_succeeds(void) {
+  /* Some per-direction variation (cogging/stiction) is normal and must NOT
+   * be flagged -- only a SEVERE imbalance should fail. */
+  int8_t sign = 0;
+  int asymmetric = 0;
+  int32_t moved_forward = 20000;
+  int32_t moved_reverse = 20000 / POLARITY_LEARN_ASYMMETRY_RATIO;   /* right at the ratio, not past it */
+  TEST_ASSERT_TRUE(PolarityLearnEvaluate(moved_forward, -moved_reverse, &sign, &asymmetric));
+  TEST_ASSERT_FALSE(asymmetric);
+  TEST_ASSERT_EQUAL_INT(1, sign);
 }
 
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_no_movement_fails);
   RUN_TEST(test_tiny_jitter_fails);
+  RUN_TEST(test_one_direction_below_threshold_fails_not_asymmetric);
   RUN_TEST(test_at_threshold_succeeds);
   RUN_TEST(test_positive_movement_gives_positive_sign);
   RUN_TEST(test_negative_movement_gives_negative_sign);
   RUN_TEST(test_negative_at_threshold_succeeds);
+  RUN_TEST(test_severe_asymmetry_fails_and_flags_asymmetric);
+  RUN_TEST(test_mild_asymmetry_within_ratio_succeeds);
   return UNITY_END();
 }
 

@@ -32,7 +32,9 @@ static int sConfigSaveCalls = 0, sConfigLoadCalls = 0, sConfigDefaultsCalls = 0;
 static int sConfigSaveResult = 0, sConfigLoadResult = 0;
 static int     sPolarityLearnCalls = 0;
 static int     sPolarityLearnFailed = 0;
+static int     sPolarityLearnAsymmetric = 0;
 static int32_t sPolarityLastMovedCounts = 0;
+static int32_t sPolarityMovedCountsReverse = 0;
 static int32_t sLastVelocityActual = 0, sLastTorqueCommand = 0;
 static int32_t sLastCommandedPosition = 0, sLastCommandedVelocity = 0;
 
@@ -137,7 +139,9 @@ void AppConfigDefaults(void) { sConfigDefaultsCalls++; }
 void AppPolarityLearn(void) { sPolarityLearnCalls++; }
 int  AppPolarityLearnBusy(void) { return 0; }
 int     AppGetPolarityLearnFailed(void) { return sPolarityLearnFailed; }
+int     AppGetPolarityLearnAsymmetric(void) { return sPolarityLearnAsymmetric; }
 int32_t AppGetPolarityLearnMovedCounts(void) { return sPolarityLastMovedCounts; }
+int32_t AppGetPolarityLearnMovedCountsReverse(void) { return sPolarityMovedCountsReverse; }
 
 static int          sSignalActive = 0;
 static SignalType   sSignalType = SIGNAL_NONE;
@@ -323,7 +327,9 @@ void setUp(void) {
   sConfigSaveResult = sConfigLoadResult = 0;
   sPolarityLearnCalls = 0;
   sPolarityLearnFailed = 0;
+  sPolarityLearnAsymmetric = 0;
   sPolarityLastMovedCounts = 0;
+  sPolarityMovedCountsReverse = 0;
   sSignalActive = 0;
   sSignalType = SIGNAL_NONE;
   sSignalTargetVal = SIGNAL_TARGET_TORQUE;
@@ -820,6 +826,20 @@ static void test_polarity_learn_failed_telemetry(void) {
   capReset();
   run("get output.polarity_motion");
   TEST_ASSERT_NOT_NULL(strstr(cap, "output.polarity_motion=2"));
+}
+
+static void test_polarity_learn_asymmetric_telemetry(void) {
+  /* Both directions moved plenty (unlike the no-motion case above), but
+   * severely unevenly -- e.g. a Hall-sequencing wiring fault. */
+  sPolarityLearnFailed = 1;
+  sPolarityLearnAsymmetric = 1;
+  sPolarityLastMovedCounts = 20000;
+  sPolarityMovedCountsReverse = -2000;
+  run("get output.polarity_asymmetric");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "output.polarity_asymmetric=1"));
+  capReset();
+  run("get output.polarity_motion_reverse");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "output.polarity_motion_reverse=-2000"));
 }
 
 static void test_signal_impulse(void) {
@@ -1762,6 +1782,7 @@ int main(void) {
   RUN_TEST(test_monitor_freeze_post_ticks_rejects_negative);
   RUN_TEST(test_polarity_learn);
   RUN_TEST(test_polarity_learn_failed_telemetry);
+  RUN_TEST(test_polarity_learn_asymmetric_telemetry);
   RUN_TEST(test_signal_impulse);
   RUN_TEST(test_signal_impulse_missing_arg);
   RUN_TEST(test_signal_square);
