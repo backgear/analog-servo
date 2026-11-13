@@ -20,18 +20,18 @@
 
 #define POLARITY_LEARN_MIN_MOVEMENT_COUNTS 8   /* tune on the bench, per direction */
 
-/* "Severely asymmetric" threshold: if the larger of the two directions'
-   |movedCounts| exceeds this many times the smaller, flag it. Generous on
-   purpose -- normal cogging/stiction variation between directions is
-   expected and NOT itself a fault; this is for catching a direction that's
-   drastically weaker than the other, e.g. a Hall-sequencing fault, not mild
-   torque-ripple variation. Tune on the bench. */
-#define POLARITY_LEARN_ASYMMETRY_RATIO 4
+/* Flag if the larger direction's movement exceeds the smaller by more than
+   this percent. 20% is tighter than an earlier 4x-multiplier design --
+   normal cogging/stiction variation between directions is still expected
+   and shouldn't trip this, but it should catch meaningfully uneven
+   commutation, not just a near-total dead zone in one direction. Tune on
+   the bench. */
+#define POLARITY_LEARN_ASYMMETRY_PERCENT 20
 
 /* Returns 1 (learned; *outSign set to +1 or -1 from movedForward's
  * direction) only if BOTH |movedForward| and |movedReverse| are >=
  * POLARITY_LEARN_MIN_MOVEMENT_COUNTS AND the two magnitudes aren't severely
- * asymmetric (see POLARITY_LEARN_ASYMMETRY_RATIO); else 0 (*outSign left
+ * asymmetric (see POLARITY_LEARN_ASYMMETRY_PERCENT); else 0 (*outSign left
  * untouched -- the caller must not treat it as valid, and must not overwrite
  * any previously-learned polaritySign on a failed attempt).
  *

@@ -14,7 +14,7 @@ int PolarityLearnEvaluate(int32_t movedForward, int32_t movedReverse,
   }
   int32_t larger  = (absFwd > absRev) ? absFwd : absRev;
   int32_t smaller = (absFwd > absRev) ? absRev : absFwd;
-  if (larger > smaller * POLARITY_LEARN_ASYMMETRY_RATIO) {
+  if ((larger - smaller) * 100 > smaller * POLARITY_LEARN_ASYMMETRY_PERCENT) {
     *outAsymmetric = 1;
     return 0;
   }

@@ -198,28 +198,31 @@ static void test_negative_at_threshold_succeeds(void) {
   TEST_ASSERT_FALSE(asymmetric);
 }
 
-static void test_severe_asymmetry_fails_and_flags_asymmetric(void) {
-  /* Both directions individually clear the minimum, but reverse is far
-   * weaker than forward (bench scenario: a Hall-sequencing wiring fault on
-   * an external BLDC drive -- moves fine one way, severely weak the
-   * other). Must reject the sign AND distinguish this from a plain
-   * no-motion failure. */
+static void test_asymmetry_just_over_20_percent_fails_and_flags_asymmetric(void) {
+  /* Both directions individually clear the minimum, but reverse is more
+   * than 20% weaker than forward (bench scenario: a Hall-sequencing wiring
+   * fault on an external BLDC drive -- moves fine one way, meaningfully
+   * weaker the other). Must reject the sign AND distinguish this from a
+   * plain no-motion failure. smaller=10000, larger=12001 -> (12001-10000)*100
+   * = 200100 > 10000*20 = 200000, just past the boundary. */
   int8_t sign = 99;
   int asymmetric = 0;
-  int32_t moved_forward = 20000;
-  int32_t moved_reverse = 20000 / (POLARITY_LEARN_ASYMMETRY_RATIO + 1);  /* just past the ratio */
+  int32_t moved_forward = 12001;
+  int32_t moved_reverse = 10000;
   TEST_ASSERT_FALSE(PolarityLearnEvaluate(moved_forward, -moved_reverse, &sign, &asymmetric));
   TEST_ASSERT_TRUE(asymmetric);
   TEST_ASSERT_EQUAL_INT(99, sign);   /* untouched on failure */
 }
 
-static void test_mild_asymmetry_within_ratio_succeeds(void) {
+static void test_asymmetry_at_exactly_20_percent_succeeds(void) {
   /* Some per-direction variation (cogging/stiction) is normal and must NOT
-   * be flagged -- only a SEVERE imbalance should fail. */
+   * be flagged -- only exceeding 20% should fail. smaller=10000,
+   * larger=12000 -> (12000-10000)*100 = 200000, equal to (not over) the
+   * 10000*20 = 200000 boundary, so this must still succeed. */
   int8_t sign = 0;
   int asymmetric = 0;
-  int32_t moved_forward = 20000;
-  int32_t moved_reverse = 20000 / POLARITY_LEARN_ASYMMETRY_RATIO;   /* right at the ratio, not past it */
+  int32_t moved_forward = 12000;
+  int32_t moved_reverse = 10000;
   TEST_ASSERT_TRUE(PolarityLearnEvaluate(moved_forward, -moved_reverse, &sign, &asymmetric));
   TEST_ASSERT_FALSE(asymmetric);
   TEST_ASSERT_EQUAL_INT(1, sign);
@@ -234,8 +237,8 @@ int main(void) {
   RUN_TEST(test_positive_movement_gives_positive_sign);
   RUN_TEST(test_negative_movement_gives_negative_sign);
   RUN_TEST(test_negative_at_threshold_succeeds);
-  RUN_TEST(test_severe_asymmetry_fails_and_flags_asymmetric);
-  RUN_TEST(test_mild_asymmetry_within_ratio_succeeds);
+  RUN_TEST(test_asymmetry_just_over_20_percent_fails_and_flags_asymmetric);
+  RUN_TEST(test_asymmetry_at_exactly_20_percent_succeeds);
   return UNITY_END();
 }
 
