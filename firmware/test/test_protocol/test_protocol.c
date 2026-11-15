@@ -20,6 +20,7 @@
 #include "usart.h"
 #include "usbd_cdc_composite_if.h"
 #include "usbd_cdc_composite.h"
+#include "test_config_record.h"
 
 /* ---- App* coordinator stubs (real impl is main.c, not linked here) ------- */
 static ServoMode  sMode = SERVO_MODE_STEPDIR;
@@ -1675,6 +1676,9 @@ int main(void) {
   RUN_TEST(test_position_reset_pulse_and_state_rejection);
   RUN_TEST(test_sample_is_one_coherent_read_without_enabling_monitor);
   RUN_TEST(test_schema_describes_wire_types_units_and_choices);
+  RUN_TEST(test_config_rejects_old_versions);
+  RUN_TEST(test_config_rejects_corrupt_unknown_and_short_records);
+  RUN_TEST(test_config_current_name_and_validation);
   RUN_TEST(test_device_name);
   RUN_TEST(test_get_known_var);
   RUN_TEST(test_get_unknown_var);
