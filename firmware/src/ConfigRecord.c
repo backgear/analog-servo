@@ -13,6 +13,12 @@ uint32_t ConfigRecordCrc(const void *record, size_t size) {
   return ~crc;
 }
 
+uint32_t ConfigRecordStoredVersion(const void *data, size_t size) {
+  ConfigData decoded;
+  if (ConfigRecordDecode(data, size, &decoded) != 0) return 0;
+  return ((const uint8_t *)data)[8];
+}
+
 int ConfigRecordDecode(const void *data, size_t size, ConfigData *out) {
   if (size < CONFIG_FLASH_RECORD_SIZE) return -1;
   const uint8_t *bytes = data;

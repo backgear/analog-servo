@@ -5,6 +5,7 @@ static void assert_config_rejected(const void *data, size_t size) {
   ConfigData cfg, before;
   memset(&cfg, 0x5a, sizeof(cfg));
   memcpy(&before, &cfg, sizeof(before));
+  TEST_ASSERT_EQUAL_UINT32(0, ConfigRecordStoredVersion(data, size));
   TEST_ASSERT_EQUAL_INT(-1, ConfigRecordDecode(data, size, &cfg));
   TEST_ASSERT_EQUAL_MEMORY(&before, &cfg, sizeof(cfg));
 }
@@ -57,6 +58,8 @@ static void test_config_current_name_and_validation(void) {
   memcpy(data + 1, &record, sizeof(record));
   TEST_ASSERT_EQUAL_INT(0, ConfigRecordDecode(data + 1, sizeof(record), &cfg));
   TEST_ASSERT_EQUAL_MEMORY(&record, data + 1, sizeof(record));
+  TEST_ASSERT_EQUAL_UINT32(CONFIG_FLASH_VERSION,
+                           ConfigRecordStoredVersion(data + 1, sizeof(record)));
   TEST_ASSERT_EQUAL_STRING("kevin-servo", cfg.deviceName);
   TEST_ASSERT_EQUAL_INT32(16, cfg.velGainKpQ8);
   TEST_ASSERT_EQUAL_INT32(-44, cfg.zeroTrim);

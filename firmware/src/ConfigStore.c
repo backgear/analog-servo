@@ -125,6 +125,11 @@ int ConfigStoreLoad(ConfigData *out) {
                             CONFIG_FLASH_RECORD_SIZE, out);
 }
 
+uint32_t ConfigStoreGetStoredVersion(void) {
+  return ConfigRecordStoredVersion((const void *)(uintptr_t)CONFIG_FLASH_PAGE_ADDR,
+                                   256U);
+}
+
 void ConfigStoreErase(void) {
   WatchdogBeginFlash();
   HAL_FLASH_Unlock();

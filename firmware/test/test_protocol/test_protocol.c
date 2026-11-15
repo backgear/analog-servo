@@ -47,6 +47,11 @@ int32_t   AppGetCommandedVelocity(void) { return sCommandedVelocity; }
 void      AppSetCommandedVelocity(int32_t v) { sCommandedVelocity = v; }
 int32_t   AppGetPositionCmd(void) { return sPositionCmd; }
 void      AppSetPositionCmd(int32_t t) { sPositionCmd = t; }
+static const void *sStoredRecord;
+static size_t sStoredRecordSize;
+uint32_t ConfigStoreGetStoredVersion(void) {
+  return ConfigRecordStoredVersion(sStoredRecord, sStoredRecordSize);
+}
 const ConfigData *AppGetConfig(void) { return &sConfig; }
 int AppSetDeviceName(const char *value) { return DeviceNameNormalize(value, sConfig.deviceName); }
 static int               sFaultFreezeExists = 0;
@@ -431,6 +436,45 @@ static void test_position_reset_pulse_and_state_rejection(void) {
   capReset(); run("get position.raw_reset");
   TEST_ASSERT_NOT_NULL(strstr(cap, "error=unknown variable"));
   TEST_ASSERT_EQUAL_INT32(0, sConfigSaveCalls);
+}
+
+static void test_config_version_variables(void) {
+  run("get config.version");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "config.version=4"));
+  capReset(); run("get config.stored_version");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "config.stored_version=0"));
+  ConfigFlashRecord oldRecord = config_record_fixture();
+  oldRecord.version = 1;
+  oldRecord.crc = ConfigRecordCrc(&oldRecord, sizeof(oldRecord));
+  sStoredRecord = &oldRecord;
+  sStoredRecordSize = sizeof(oldRecord);
+  capReset(); run("get config.stored_version");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "config.stored_version=0"));
+  /* Querying must not load the saved settings into the running config. */
+  TEST_ASSERT_EQUAL_INT32(256, sConfig.posGainQ8);
+  ConfigFlashRecord record = {0};
+  record.magic = CONFIG_FLASH_MAGIC;
+  record.version = CONFIG_FLASH_VERSION;
+  strcpy(record.deviceName, DEVICE_NAME_DEFAULT);
+  record.crc = ConfigRecordCrc(&record, sizeof(record));
+  sStoredRecord = &record;
+  sStoredRecordSize = sizeof(record);
+  capReset(); run("get config.stored_version");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "config.stored_version=4"));
+  record.crc ^= 1;
+  capReset(); run("get config.stored_version");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "config.stored_version=0"));
+  capReset(); run("set config.version 1");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "error=read-only"));
+  capReset(); run("set config.stored_version 1");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "error=read-only"));
+  capReset(); run("schema");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "\"config.version\":{\"access\":\"ro\""));
+  TEST_ASSERT_NOT_NULL(strstr(cap, "\"config.stored_version\":{\"access\":\"ro\""));
+  TEST_ASSERT_EQUAL_INT(0, sConfigSaveCalls);
+  TEST_ASSERT_EQUAL_INT(0, sConfigLoadCalls);
+  sStoredRecord = NULL;
+  sStoredRecordSize = 0;
 }
 
 static void test_device_name(void) {
@@ -1679,6 +1723,7 @@ int main(void) {
   RUN_TEST(test_config_rejects_old_versions);
   RUN_TEST(test_config_rejects_corrupt_unknown_and_short_records);
   RUN_TEST(test_config_current_name_and_validation);
+  RUN_TEST(test_config_version_variables);
   RUN_TEST(test_device_name);
   RUN_TEST(test_get_known_var);
   RUN_TEST(test_get_unknown_var);

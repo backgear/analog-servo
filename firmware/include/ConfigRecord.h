@@ -53,5 +53,7 @@ uint32_t ConfigRecordCrc(const void *record, size_t size);
 /* Decode the current layout only. Reject old/unknown versions, bad CRC, short data or
  * invalid names; leave *out untouched on failure. Never writes flash. */
 int ConfigRecordDecode(const void *data, size_t size, ConfigData *out);
+/* Original version of a valid supported record, or 0 on rejection. */
+uint32_t ConfigRecordStoredVersion(const void *data, size_t size);
 
 #endif

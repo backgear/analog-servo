@@ -29,6 +29,7 @@ int32_t   AppGetPositionCmd(void) { return 0; }
 void      AppSetPositionCmd(int32_t t) { (void)t; }
 static ConfigData sUnusedConfig;
 const ConfigData *AppGetConfig(void) { return &sUnusedConfig; }
+uint32_t ConfigStoreGetStoredVersion(void) { return 0; }
 int AppSetDeviceName(const char *v) { return DeviceNameNormalize(v, sUnusedConfig.deviceName); }
 static FaultFreezeFrame sUnusedFreeze;
 int                     AppFaultFreezeExists(void) { return 0; }
