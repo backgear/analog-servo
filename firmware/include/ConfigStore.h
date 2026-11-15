@@ -2,6 +2,7 @@
 #define CONFIGSTORE_H
 
 #include <stdint.h>
+#include "DeviceName.h"
 
 /* Flash-backed config persistence, single page, no ping-pong: magic+CRC32+
  * version, erase-then-program-with-readback, reject-on-mismatch, no
@@ -51,6 +52,7 @@
 #define CONFIG_DEFAULT_COMMUTATION_COUNTS_PER_ELEC_REV 1000
 
 typedef struct {
+  char deviceName[DEVICE_NAME_SIZE]; /* normalized USB product; applied at boot */
   uint8_t servoMode;                 /* 0 = Mode A (step/dir), 1 = Mode B (velocity
                                          command), 2 = Mode C (analog velocity) */
   uint8_t enabled;                    /* persisted axis.enabled -- restored at boot

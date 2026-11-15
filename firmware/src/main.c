@@ -28,6 +28,7 @@
 #include "Polarity.h"
 #include "Indicator.h"
 #include "ConfigStore.h"
+#include "usbd_desc.h"
 #include "Monitor.h"
 #include "Protocol.h"
 #include "usart.h"
@@ -354,6 +355,9 @@ int AppResetPosition(void) {
 }
 
 const ConfigData *AppGetConfig(void) { return &sConfig; }
+int AppSetDeviceName(const char *value) {
+  return DeviceNameNormalize(value, sConfig.deviceName);
+}
 
 int                     AppFaultFreezeExists(void) { return sFaultFreezeExists; }
 const FaultFreezeFrame *AppGetFaultFreeze(void) { return &sFaultFreeze; }
@@ -1147,6 +1151,7 @@ int main(void) {
   IndicatorInit();
   ProtocolInit();
   MonitorInit();
+  USBD_SetProductName(sConfig.deviceName);
   UsbCompositeCdcInit();   /* channel 0: CLI (Protocol.c); channel 1: binary
                                telemetry (Monitor.c) -- see docs/monitor-protocol.md */
 #ifdef ANALOG_SERVO_HAS_UART

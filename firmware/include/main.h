@@ -118,6 +118,7 @@ const FaultFreezeFrame *AppGetFaultFreeze(void);
 
 /* In-RAM working config -- gains/clamps/following-error/mode/polarity. */
 const ConfigData *AppGetConfig(void);
+int AppSetDeviceName(const char *value);
 void AppSetGains(int32_t posGainQ8, int32_t velGainKpQ8, int32_t velGainKiQ8);
 void AppSetTorqueClamp(int32_t clampMin, int32_t clampMax);
 void AppSetVelocityClamp(int32_t clamp);

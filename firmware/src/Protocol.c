@@ -538,7 +538,11 @@ static int setRlsAggressiveness(const char *v) {
 #define TOPOLOGY_CHOICES "\"analog_torque\""
 #endif
 
+static void getDeviceName(char *b, size_t n) { snprintf(b, n, "%s", AppGetConfig()->deviceName); }
+static int setDeviceName(const char *value) { return AppSetDeviceName(value); }
+
 static const var_entry_t kVars[] = {
+  { "device.name", getDeviceName, setDeviceName, "\"type\":\"string\",\"unit\":\"name\",\"max_length\":22,\"requires_reboot\":true" },
   { "axis.enabled",      getServoEnabled,      setServoEnabled, BOOL_META },
   { "axis.enable_input", getEnablePinAsserted, NULL, BOOL_META },
   { "input.source",         getServoMode,         setServoMode, ENUM_META("\"stepdir\",\"host\",\"analog\"") },

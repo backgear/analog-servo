@@ -142,6 +142,33 @@ version — see *Repo map* below):
   motor (large flywheel) with a magnetic encoder added, also through a
   TQ10 card. No bench time on this one yet.
 
+## USB device name
+
+The USB product name defaults to `default-servo` (manufacturer:
+`analog-servo`). Set a name through the CLI:
+
+```text
+set device.name Kevin
+get device.name
+config save
+```
+
+`get device.name` returns `kevin-servo`. Reset or power-cycle the board
+**after saving** to apply it to USB enumeration; merely reconnecting USB
+without resetting does not apply a live edit. Hosts may cache display names.
+The hardware-derived USB serial number stays unchanged.
+
+Names accept 1–16 ASCII letters, digits, or hyphens, with no leading or
+trailing hyphen. Letters become lowercase and `-servo` is appended; an
+already suffixed name such as `Kevin-servo` also works. Use
+`set device.name default` to restore the default name, then save and reset.
+
+**Not yet bench-validated:** normalization/protocol tests and the firmware
+build pass, but USB enumeration and flash persistence need hardware testing.
+This changes the flash record to version 2: existing version-1 settings are
+rejected and firmware defaults apply, with no migration. Record your tuning
+settings before flashing and reapply them afterward.
+
 ## Repo map
 
 - `firmware/` — the PlatformIO project. Build: `pio run -d firmware`.

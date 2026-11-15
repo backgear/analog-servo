@@ -5,14 +5,20 @@
 #include "usbd_desc.h"
 #include "usbd_core.h"
 #include "usbd_ctlreq.h"
+#include "DeviceName.h"
 
 #define USBD_VID     0x0483U
 #define USBD_PID     0x5740U
 #define USBD_LANGID_STRING 0x0409U   /* en-US */
-#define USBD_MANUFACTURER_STRING "drDRO"
-#define USBD_PRODUCT_STRING_FS   "torque_servo"
-#define USBD_CONFIGURATION_STRING_FS "torque_servo Config"
-#define USBD_INTERFACE_STRING_FS     "torque_servo CDC"
+#define USBD_MANUFACTURER_STRING "analog-servo"
+#define USBD_CONFIGURATION_STRING_FS "Servo Config"
+#define USBD_INTERFACE_STRING_FS     "Servo CDC"
+
+/* Stable for the entire USB connection, even if config is edited live. */
+static char productName[DEVICE_NAME_SIZE] = DEVICE_NAME_DEFAULT;
+void USBD_SetProductName(const char *name) {
+  DeviceNameNormalize(name, productName);
+}
 
 /* Factory-programmed 96-bit unique ID ("Device electronic signature"),
  * gives every board a distinct iSerialNumber so a host script can address
@@ -71,7 +77,7 @@ static uint8_t *USBD_FS_ManufacturerStrDescriptor(USBD_SpeedTypeDef speed, uint1
 }
 static uint8_t *USBD_FS_ProductStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length) {
   (void)speed;
-  USBD_GetString((uint8_t *)USBD_PRODUCT_STRING_FS, USBD_StrDesc, length);
+  USBD_GetString((uint8_t *)productName, USBD_StrDesc, length);
   return USBD_StrDesc;
 }
 static uint8_t *USBD_FS_SerialStrDescriptor(USBD_SpeedTypeDef speed, uint16_t *length) {
