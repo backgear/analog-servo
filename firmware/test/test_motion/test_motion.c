@@ -266,6 +266,61 @@ static void test_double_buffer_commit_never_touches_active_slot(void) {
     TEST_ASSERT_EQUAL_INT(slot, q.activeSlot);
     TEST_ASSERT_TRUE(q.activeGeneration != q.generation);
 }
+/* L152 6k/A250 freeze: .24-.239 rounds above .001, but adding
+ * .239+.001 lands exactly on .24. An endpoint belongs to the next phase,
+ * not the old constant-acceleration phase. No timing epsilon is needed. */
+static void test_jerk_zero_exact_endpoint_is_right_continuous(void) {
+    for (int sign = -1; sign <= 1; sign += 2) for (int zero = 0; zero < 2; ++zero) {
+        Motion split, direct;
+        /* Ending at p=0 also exposes backwards coasting from a tiny
+         * negative remainder; a large absolute p would round it away. */
+        MotionInit(&split, zero ? -sign*7200 : 2728168, 0, 0);
+        TEST_ASSERT_TRUE(MotionSetLimits(&split, (MotionLimits){100000, 250000, 0}));
+        TEST_ASSERT_TRUE(MotionVelocity(&split, sign*60000));
+        TEST_ASSERT_TRUE(MotionPrepare(&split));
+        direct = split;
+        TEST_ASSERT_TRUE(MotionTick(&direct, .24));
+        TEST_ASSERT_TRUE(MotionTick(&split, .239));
+        TEST_ASSERT_TRUE(.001 < split.segment[0].seconds-split.elapsed);
+        TEST_ASSERT_TRUE(split.elapsed+.001 == split.segment[0].seconds);
+        TEST_ASSERT_TRUE(MotionTick(&split, .001));
+        TEST_ASSERT_EQUAL_INT(split.count, split.index);
+        Near(direct.now.p, split.now.p, 0);
+        Near(direct.now.v, split.now.v, 0);
+        Near(0, split.now.a, 0);
+        TEST_ASSERT_TRUE(MotionTick(&split, .001));
+        Near(direct.now.p+sign*60, split.now.p, 1e-9);
+    }
+}
+static void test_jerk_zero_queue_handoff_at_ramp_endpoint(void) {
+    MotionQueue q = {0}; MotionWork work;
+    const uint32_t hz = 32000000, tick = hz/1000, lead = 10*tick;
+    const uint32_t start = 3767312253U;
+    MotionQueueReset(&q, 2728168, start);
+    Motion *active = MotionQueueActive(&q);
+    TEST_ASSERT_TRUE(MotionSetLimits(active, (MotionLimits){100000, 250000, 0}));
+    TEST_ASSERT_TRUE(MotionVelocity(active, 60000));
+    TEST_ASSERT_TRUE(MotionPrepare(active));
+    TEST_ASSERT_TRUE(MotionTick(active, .23));
+    MotionQueueRequest(&q, (MotionRequest){{100000, 250000, 0}, 0, 0, 0});
+    TEST_ASSERT_TRUE(MotionQueueTake(&q, &work, lead));
+    TEST_ASSERT_TRUE(MotionQueuePrepare(&work, hz));
+    Near(0, work.motion.now.a, 0);
+    TEST_ASSERT_TRUE(MotionQueueCommit(&q, &work, start+500));
+    TEST_ASSERT_TRUE(MotionQueueTick(&q, start+9*tick, hz));
+    /* Same mathematical instant, with the elapsed rounding observed in
+     * the freeze rather than the grouping chosen by .23+.009 above. */
+    active = MotionQueueActive(&q);
+    active->elapsed = .239;
+    active->now = (MotionSample){2728168+250000*.239*.239/2, 250000*.239, 250000};
+    TEST_ASSERT_TRUE(MotionQueueTick(&q, start+10*tick, hz));
+    TEST_ASSERT_EQUAL_INT(1, q.activeSlot);
+    Near(2735368, MotionQueueActive(&q)->now.p, 1e-9);
+    Near(60000, MotionQueueActive(&q)->now.v, 1e-9);
+    Near(0, MotionQueueActive(&q)->now.a, 0);
+    TEST_ASSERT_TRUE(MotionQueueTick(&q, start+11*tick, hz));
+    Near(59750, MotionQueueActive(&q)->now.v, 1e-9);
+}
 static double Duration(const Motion *plan) {
     double t = 0;
     for (int i = 0; i < plan->count; ++i) t += plan->segment[i].seconds;
@@ -399,5 +454,7 @@ int main(void) {
     RUN_TEST(test_foreground_handoff_and_stale_work);
     RUN_TEST(test_foreground_invalid_plan_faults_without_install);
     RUN_TEST(test_double_buffer_commit_never_touches_active_slot);
+    RUN_TEST(test_jerk_zero_exact_endpoint_is_right_continuous);
+    RUN_TEST(test_jerk_zero_queue_handoff_at_ramp_endpoint);
     return UNITY_END();
 }
