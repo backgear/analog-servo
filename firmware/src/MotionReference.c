@@ -366,12 +366,19 @@ int MotionTick(Motion *m, double dt) {
     while (m->index < m->count) {
         MotionSegment *s = &m->segment[m->index];
         double remaining = s->seconds - m->elapsed;
-        if (dt < remaining) {
-            m->elapsed += dt;
+        double elapsed = m->elapsed + dt;
+        /* Compare the state we will store. Subtracting elapsed first can
+         * round remaining above dt even when their sum reaches seconds,
+         * leaving an endpoint in the old phase (wrong a when jerk=0). */
+        if (elapsed < s->seconds) {
+            m->elapsed = elapsed;
             m->now = Integrate(s->start, s->jerk, m->elapsed);
             return ok;
         }
         dt -= remaining;
+        /* The addition above may round to the boundary while subtraction
+         * leaves a tiny negative remainder. Never advance time backwards. */
+        if (dt < 0) dt = 0;
         m->elapsed = 0;
         ++m->index;
     }
