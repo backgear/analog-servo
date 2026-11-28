@@ -10,6 +10,7 @@
 #include <unity.h>
 #include "Polarity.h"
 #include "main.h"
+#include "AppMotionStubs.h"
 #include "Encoder.h"
 #include "Output.h"
 #include "usart.h"

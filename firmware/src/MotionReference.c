@@ -2,10 +2,50 @@
  * Keep independent of the future fixed-point arithmetic implementation. */
 #include "Motion.h"
 #if MOTION_USE_REFERENCE
+#include <float.h>
 #include <limits.h>
 #include <math.h>
-#include <string.h>
 
+/* Experiment controls: 0 = original search, 1 = rest fast path only,
+ * 2 = rest fast path plus safeguarded moving-start Newton search. */
+#ifndef MOTION_SOLVER
+#define MOTION_SOLVER 2
+#endif
+#include <string.h>
+#include "MotionProfile.h"
+#if defined(MOTION_PROFILE) && !defined(MOTION_VARIANT_BUILD)
+volatile uint32_t motionProfileCycles[7];
+#endif
+#ifndef MOTION_POSITION_TOLERANCE
+#define MOTION_POSITION_TOLERANCE 1e-6
+#endif
+#if MOTION_FIXED_PEAK
+#include "MotionFixedPeak.h"
+#ifndef MOTION_FIXED_COUNTER
+#define MOTION_FIXED_COUNTER motionFixedFallbacks
+#endif
+volatile uint32_t MOTION_FIXED_COUNTER;
+#endif
+
+static void CopyPlan(Motion *to, const Motion *from) {
+#if MOTION_FAST_COPY
+    /* GCC/newlib's size-optimized memcpy is byte-wise on this target. Both
+     * structs are word-aligned; may_alias permits their object representation
+     * to be copied without violating strict aliasing. Volatile word stores
+     * prevent the compiler from turning the loop back into libc memcpy. */
+    typedef uint32_t Word __attribute__((may_alias));
+    _Static_assert(sizeof(Motion)%4 == 0 && _Alignof(Motion) >= 4, "Motion word alignment");
+    volatile Word *d = (volatile Word *)(void *)to;
+    const Word *s = (const Word *)(const void *)from;
+    unsigned i = 0, count = sizeof(Motion)/4;
+    for (; i+4 <= count; i += 4) {
+        d[i] = s[i]; d[i+1] = s[i+1]; d[i+2] = s[i+2]; d[i+3] = s[i+3];
+    }
+    for (; i < count; ++i) d[i] = s[i];
+#else
+    *to = *from;
+#endif
+}
 static double Clamp(double x, double lo, double hi) {
     return x < lo ? lo : x > hi ? hi : x;
 }
@@ -67,26 +107,54 @@ static void CheckTime(Motion *m, MotionSample s, double j, double t, double dura
 static void Append(Motion *m, double t, double j, double a) {
     if (t <= 0) return;
     if (!isfinite(t) || m->count == MOTION_SEGMENTS) { m->error = 1; return; }
+    MP_START(appendStart);
     MotionSample s = m->end;
     s.a = a; /* equal at S-curve boundaries; may jump only with jerk disabled */
+    MP_START(extremaStart);
     if (!InRange(s)) m->error = 1;
+#if MOTION_FAST_EXTREMA
+    MotionSample next = Integrate(s, j, t);
+    int monotonicAcceleration = (a >= 0 && next.a >= 0) || (a <= 0 && next.a <= 0);
+    int sameVelocitySign = (s.v >= 0 && next.v >= 0) || (s.v <= 0 && next.v <= 0);
+    /* With no acceleration sign change, velocity is monotonic. If its
+     * endpoints have the same sign, position has no interior extremum. */
+    if (!(monotonicAcceleration && sameVelocitySign)) {
+#endif
     if (j == 0) {
         if (a != 0) CheckTime(m, s, j, -s.v/a, t);
     } else {
         double d = a*a - 2*j*s.v;
         if (d >= 0) {
+#if MOTION_FAST_EXTREMA
+            double root = sqrt(d);
+            CheckTime(m, s, j, (-a + root)/j, t);
+            CheckTime(m, s, j, (-a - root)/j, t);
+#else
             CheckTime(m, s, j, (-a + sqrt(d))/j, t);
             CheckTime(m, s, j, (-a - sqrt(d))/j, t);
+#endif
         }
     }
+#if MOTION_FAST_EXTREMA
+    }
+#endif
+    MP_END(5, extremaStart);
+    MP_START(integrateStart);
     m->segment[m->count++] = (MotionSegment){s, t, j};
+#if MOTION_FAST_EXTREMA
+    m->end = next;
+#else
     m->end = Integrate(s, j, t);
+#endif
     if (!InRange(m->end)) m->error = 1;
+    MP_END(6, integrateStart);
+    MP_END(0, appendStart);
 }
 /* Start with a=0; end at requested velocity with a=0. */
 static void ChangeVelocity(Motion *m, double target) {
     double dv = target - m->end.v;
     if (dv == 0) return;
+    MP_START(velocityStart);
     double sign = dv > 0 ? 1 : -1;
     double a = m->limits.acceleration, j = m->limits.jerk;
     if (j == 0) {
@@ -100,6 +168,7 @@ static void ChangeVelocity(Motion *m, double target) {
     }
     m->end.v = target;
     m->end.a = 0;
+    MP_END(1, velocityStart);
 }
 static double TransitionTime(const Motion *m, double dv) {
     double a = m->limits.acceleration, j = m->limits.jerk;
@@ -112,6 +181,89 @@ static double LegDistance(const Motion *m, double initial, double peak) {
     return (initial+peak)*TransitionTime(m, peak-initial)/2 +
            peak*TransitionTime(m, peak)/2;
 }
+#if MOTION_SOLVER > 0
+/* Symmetric rest-to-rest leg. Solve distance without an iterative search;
+ * ChangeVelocity still constructs and checks the constant-jerk phases. */
+static double RestPeak(const Motion *m, double d) {
+    double a = m->limits.acceleration, j = m->limits.jerk;
+    if (j == 0) return sqrt(d*a);
+    double ramp = a/j;
+    if (d <= 2*a*ramp*ramp) {
+        double tj = cbrt(d/(2*j));
+        return j*tj*tj;
+    }
+    /* d = v*(v/a + a/j). Rationalized root avoids cancellation. */
+    return 2*d/(sqrt(ramp*ramp + 4*d/a) + ramp);
+}
+#endif
+#if MOTION_SOLVER > 1
+static double MovingPeak(Motion *m, double initial, double d, double limit) {
+    double a = m->limits.acceleration, j = m->limits.jerk;
+    if (j == 0) return fmin(limit, sqrt(a*d + initial*initial/2));
+    double tolerance = MOTION_POSITION_TOLERANCE + 8*DBL_EPSILON*d;
+#if MOTION_CENTERED_TOLERANCE
+    /* Newton approaches the root from above on many profiles. Aim halfway
+     * inside the permitted undershoot instead of wasting iterations until
+     * bisection happens to produce a below-target candidate. */
+    if (d-LegDistance(m, initial, initial) <= tolerance) return initial;
+    double desired = d-tolerance/2;
+#else
+    double desired = d;
+#endif
+#if MOTION_FIXED_PEAK
+    if (limit < 32767 && d < 16777216 && a >= 1 && a <= 1000000 &&
+        j >= 1 && j <= 1000000000 && a == (uint32_t)a && j == (uint32_t)j) {
+        uint32_t q = MotionFixedPeak((uint32_t)(initial*256+.5),
+            (uint32_t)(limit*256), (uint32_t)(d*256), (uint32_t)a, (uint32_t)j);
+        double candidate = fmax(initial, q/256.0);
+        double remainder = d-LegDistance(m, initial, candidate);
+        if (remainder >= 0 && remainder <= 1) return candidate;
+    }
+    ++MOTION_FIXED_COUNTER;
+#endif
+    double recipA = 1/a, ramp = a/j, threshold = a*ramp;
+    double triangularSlope = 2/sqrt(j);
+    /* Solve in x=sqrt(peak-initial), not peak. Distance has an infinite
+     * slope in peak near stopping distance; in x it has a finite slope.
+     * This also saves one square root per iteration in triangular ramps. */
+    double lo = 0, hi = sqrt(limit-initial), x = hi/2;
+    double peak = initial, residual = INFINITY;
+    for (int i = 0; i < 64; ++i) {
+        double dv = x*x;
+        peak = initial+dv;
+        double t1, dt1, t2, dt2;
+        if (dv <= threshold) {
+            t1 = x*triangularSlope;
+            dt1 = triangularSlope;
+        } else {
+            t1 = dv*recipA+ramp;
+            dt1 = 2*x*recipA;
+        }
+        if (peak <= threshold) {
+            t2 = sqrt(peak)*triangularSlope;
+            dt2 = x*t2/peak;
+        } else {
+            t2 = peak*recipA+ramp;
+            dt2 = 2*x*recipA;
+        }
+        double distance = ((initial+peak)*t1 + peak*t2)/2;
+        residual = distance-d;
+        if (residual <= 0 && -residual <= tolerance) return peak;
+        residual = distance-desired;
+        if (residual > 0) hi = x;
+        else lo = x;
+        double slope = x*(t1+t2) + ((initial+peak)*dt1+peak*dt2)/2;
+        double next = x-residual/slope;
+        if (!isfinite(next) || next <= lo || next >= hi || i%4 == 3)
+            next = (lo+hi)/2;
+        if (next == x) break;
+        x = next;
+    }
+    /* Never publish a result that missed the count-space error budget. */
+    if (fabs(LegDistance(m, initial, peak)-d) > tolerance) m->error = 1;
+    return peak;
+}
+#endif
 static void PositionLeg(Motion *m) {
     double limit = m->limits.velocity;
     /* A lowered velocity limit cannot erase momentum. Recover continuously
@@ -137,113 +289,52 @@ static void PositionLeg(Motion *m) {
     double cruise = 0;
     if (d >= minimum) cruise = (d-minimum)/peak;
     else {
-        /* Distance is monotonic in peak speed for a>=0, v>=initial.
-         * A fixed 48 bisections bounds planning work and keeps sub-count
-         * endpoint error even across the full int32 position range. */
-        double lo = initial, hi = peak;
-        for (int i = 0; i < 48; ++i) {
-            double mid = (lo+hi)/2;
-            if (LegDistance(m, initial, mid) > d) hi = mid;
-            else lo = mid;
+#if MOTION_SOLVER > 0
+        if (initial == 0) {
+            MP_START(restStart);
+            peak = fmin(limit, RestPeak(m, d));
+            MP_END(2, restStart);
+        } else
+#endif
+        {
+#if MOTION_SOLVER > 1
+            MP_START(searchStart);
+            peak = MovingPeak(m, initial, d, limit);
+            MP_END(3, searchStart);
+#else
+            double lo = initial, hi = peak;
+            for (int i = 0; i < 48; ++i) {
+                double mid = (lo+hi)/2;
+                if (LegDistance(m, initial, mid) > d) hi = mid;
+                else lo = mid;
+            }
+            peak = (lo+hi)/2;
+#endif
         }
-        peak = (lo+hi)/2;
+#if MOTION_SOLVER > 1
+        /* Spend an undershoot as a short cruise, not a position jump. A
+         * relaxed root tolerance must not break the jerk-limited trajectory. */
+        double residualDistance = d-LegDistance(m, initial, peak);
+        if (residualDistance > 0) cruise = residualDistance/peak;
+#endif
     }
     ChangeVelocity(m, sign*peak);
     Append(m, cruise, 0, 0);
     ChangeVelocity(m, 0);
     m->end = (MotionSample){m->target, 0, 0};
 }
-/* A farther endpoint need not disturb an already valid acceleration/cruise
- * prefix. Extend the remaining full-speed cruise and shift braking later.
- * Inspect at most 14 phases; no root search or extra Motion-sized stack copy.
- * Other retargets still use the moving-start solver below. */
-static int ExtendForward(Motion *plan, const Motion *old) {
-    if (old->paused || !old->positionMode || old->error || old->index >= old->count ||
-        old->end.v != 0 || old->end.a != 0 || old->limits.velocity <= 0) return 0;
-    int cruise = -1;
-    double extra = 0, previousA = old->now.a;
-    for (int i = old->index; i < old->count; ++i) {
-        MotionSegment s = old->segment[i];
-        double t = s.seconds;
-        if (i == old->index) { s.start = old->now; t -= old->elapsed; }
-        MotionSample end = Integrate(s.start, s.jerk, t);
-        if (fabs(s.start.a) > old->limits.acceleration+1e-6 ||
-            fabs(end.a) > old->limits.acceleration+1e-6 ||
-            fabs(s.start.v) > old->limits.velocity+1e-6 ||
-            fabs(end.v) > old->limits.velocity+1e-6) return 0;
-        if (old->limits.jerk > 0 &&
-            (fabs(s.jerk) > old->limits.jerk+1e-6 ||
-             fabs(s.start.a-previousA) > 1e-6)) return 0;
-        if (s.jerk != 0) {
-            double extremum = -s.start.a/s.jerk;
-            if (extremum > 0 && extremum < t &&
-                fabs(Integrate(s.start, s.jerk, extremum).v) > old->limits.velocity+1e-6)
-                return 0;
-        }
-        previousA = end.a;
-        if (s.jerk == 0 && s.start.a == 0 && t > 0 &&
-            fabs(s.start.v) == old->limits.velocity) {
-            double candidate = (old->target-old->end.p)/s.start.v;
-            if (isfinite(candidate) && candidate > 0) { cruise = i; extra = candidate; }
-        }
-    }
-    if (cruise < 0 || (old->limits.jerk > 0 && fabs(previousA) > 1e-6)) return 0;
-    for (int i = old->index; i < old->count; ++i) {
-        MotionSegment s = old->segment[i];
-        double t = s.seconds-(i == old->index ? old->elapsed : 0);
-        if (i == cruise) t += extra;
-        Append(plan, t, s.jerk, i == old->index ? old->now.a : s.start.a);
-    }
-    plan->end = (MotionSample){old->target, 0, 0};
-    return 1;
-}
-/* Reach a velocity target without discarding useful inherited acceleration.
- * If d is the remaining speed change and a>=0 points toward the target,
- * neutralizing a costs a²/(2J) of speed. With enough room, choose peak
- * acceleration sqrt(J*d+a²/2), capped by A, then use +J/hold/-J.
- * Wrong-way acceleration and unavoidable velocity overshoot use the general
- * neutralize/recover path. At most three phases; no iterative search. */
-static int VelocityFromAcceleration(Motion *plan, double target) {
-    double dv = target-plan->end.v;
-    double sign = dv >= 0 ? 1 : -1;
-    double a = sign*plan->end.a, j = plan->limits.jerk;
-    if (j <= 0 || a < 0 || a > plan->limits.acceleration ||
-        fabs(dv) < a*a/(2*j)) return 0;
-    if (dv == 0) return a == 0;
-    double peak = fmax(a, fmin(plan->limits.acceleration, sqrt(j*fabs(dv)+a*a/2)));
-    if (!(peak > 0) || !isfinite(peak)) return 0;
-    double hold = fmax(0, (fabs(dv)-(2*peak*peak-a*a)/(2*j))/peak);
-    if (!isfinite(hold)) return 0;
-    Append(plan, (peak-a)/j, sign*j, plan->end.a);
-    Append(plan, hold, 0, sign*peak);
-    Append(plan, peak/j, -sign*j, sign*peak);
-    plan->end.v = target;
-    plan->end.a = 0;
-    return 1;
-}
 static int Plan(Motion *m) {
     /* Build transactionally. The fixed-size copy costs stack, not allocation. */
-    Motion plan = *m;
+    MP_START(copyStart);
+    Motion plan;
+    CopyPlan(&plan, m);
+    MP_END(4, copyStart);
     plan.end = m->now;
     plan.index = plan.count = plan.error = 0;
     plan.elapsed = 0;
     plan.complete = 0;
     if (!InRange(plan.now)) return 0;
-    if (ExtendForward(&plan, m)) {
-        if (plan.error) return 0;
-        plan.dirty = 0;
-        *m = plan;
-        return 1;
-    }
     double j = plan.limits.jerk;
-    double requestedVelocity = plan.paused || plan.positionMode ? 0 :
-        Clamp(plan.target, -plan.limits.velocity, plan.limits.velocity);
-    if (!plan.positionMode && VelocityFromAcceleration(&plan, requestedVelocity)) {
-        if (plan.error) return 0;
-        plan.dirty = 0;
-        *m = plan;
-        return 1;
-    }
     if (j > 0 && plan.end.a != 0)
         Append(&plan, fabs(plan.end.a)/j, plan.end.a > 0 ? -j : j, plan.end.a);
     plan.end.a = 0;
@@ -256,7 +347,9 @@ static int Plan(Motion *m) {
     }
     if (plan.error) return 0;
     plan.dirty = 0;
-    *m = plan;
+    MP_START(commitStart);
+    CopyPlan(m, &plan);
+    MP_END(4, commitStart);
     return 1;
 }
 int MotionPrepare(Motion *m) {

@@ -11,6 +11,7 @@
 #include "Autotune.h"
 #include "Control.h"
 #include "main.h"
+#include "AppMotionStubs.h"
 #include "Encoder.h"
 #include "usart.h"
 #include "usbd_cdc_composite_if.h"

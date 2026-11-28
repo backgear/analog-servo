@@ -1,14 +1,17 @@
 #include "MotionQueue.h"
 #include <math.h>
 
+static Motion *Prepared(MotionQueue *q) { return &q->slot[q->activeSlot ^ 1]; }
+
 void MotionQueueReset(MotionQueue *q, double p, uint32_t cycle) {
     ++q->generation;
     q->activeGeneration = q->generation;
     q->ready = 0;
     q->cycle = cycle;
-    MotionInit(&q->active, p, 0, 0);
-    q->active.dirty = 0; /* hold; no heavy planning in the ISR */
-    q->wanted = (MotionRequest){q->active.limits, 0, 0, 0};
+    Motion *active = MotionQueueActive(q);
+    MotionInit(active, p, 0, 0);
+    active->dirty = 0; /* hold; no heavy planning in the ISR */
+    q->wanted = (MotionRequest){active->limits, 0, 0, 0};
 }
 void MotionQueueRequest(MotionQueue *q, MotionRequest r) {
     MotionRequest old = q->wanted;
@@ -21,7 +24,7 @@ void MotionQueueRequest(MotionQueue *q, MotionRequest r) {
 }
 int MotionQueueTake(const MotionQueue *q, MotionWork *w, uint32_t leadCycles) {
     if (q->ready || q->generation == q->activeGeneration) return 0;
-    w->motion = q->active;
+    w->motion = q->slot[q->activeSlot];
     w->request = q->wanted;
     w->generation = q->generation;
     w->switchCycle = q->cycle+leadCycles;
@@ -45,24 +48,28 @@ int MotionQueuePrepare(MotionWork *w, uint32_t hz) {
 int MotionQueueCommit(MotionQueue *q, const MotionWork *w, uint32_t cycle) {
     if (q->generation != w->generation) return 0;
     if ((int32_t)(cycle-w->switchCycle) >= 0) { ++q->latePlans; return 0; }
-    q->prepared = w->motion;
-    if (!w->ok) q->prepared.error = 1;
+    Motion *prepared = Prepared(q);
+    *prepared = w->motion;
+    if (!w->ok) prepared->error = 1;
     q->preparedGeneration = w->generation;
     q->switchCycle = w->switchCycle;
     q->ready = 1; /* publish last */
     return 1;
 }
 int MotionQueueTick(MotionQueue *q, uint32_t cycle, uint32_t hz) {
-    if (hz == 0 || q->active.dirty) return 0;
+    Motion *active = MotionQueueActive(q);
+    if (hz == 0 || active->dirty) return 0;
     if (q->ready && q->preparedGeneration == q->generation) {
-        if (q->prepared.error) return 0;
+        Motion *prepared = Prepared(q);
+        if (prepared->error) return 0;
         if ((int32_t)(cycle-q->switchCycle) >= 0) {
             uint32_t before = q->switchCycle-q->cycle;
             if ((int32_t)before < 0) return 0; /* never install a stale state */
-            if (before && !MotionTick(&q->active, (double)before/hz)) return 0;
-            MotionSample a = q->active.now, b = q->prepared.now;
+            if (before && !MotionTick(active, (double)before/hz)) return 0;
+            MotionSample a = active->now, b = prepared->now;
             if (fabs(a.p-b.p) > 1e-5 || fabs(a.v-b.v) > 1e-5 || fabs(a.a-b.a) > 1e-5) return 0;
-            q->active = q->prepared;
+            q->activeSlot ^= 1;                  /* install: flip, don't copy */
+            active = prepared;
             q->activeGeneration = q->preparedGeneration;
             q->cycle = q->switchCycle;
             q->ready = 0;
@@ -71,5 +78,5 @@ int MotionQueueTick(MotionQueue *q, uint32_t cycle, uint32_t hz) {
     uint32_t dt = cycle-q->cycle;
     q->cycle = cycle;
     if (dt == 0) return 1;
-    return MotionTick(&q->active, (double)dt/hz);
+    return MotionTick(active, (double)dt/hz);
 }

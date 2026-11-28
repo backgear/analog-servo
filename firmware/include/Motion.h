@@ -13,11 +13,8 @@
 
 /* Experimental shared jog/position reference. Not bench-validated.
  * All quantities use counts and seconds, NOT registry counts/tick units.
- * Farther targets extend a valid remaining full-speed cruise without
- * disturbing acceleration. Velocity retargets preserve useful acceleration
- * when there is enough speed-change room to bring it back to zero.
- * Other retargets neutralize acceleration, then solve a moving-start leg.
- * Stop/reverse only if heading away or lacking stopping distance.
+ * Retargeting neutralizes acceleration, then solves a moving-start leg.
+ * It stops/reverses only if heading away or lacking stopping distance.
  * This preserves p/v/a but is deliberately not time-optimal.
  * Lower limits can be infeasible at the command instant: recover rather
  * than clipping velocity or acceleration. jerk=0 means unbounded jerk.
