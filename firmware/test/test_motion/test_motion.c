@@ -434,6 +434,37 @@ static void test_rest_profile_boundaries(void) {
         }
     }
 }
+static void test_moving_small_peaks_keep_distance_budget(void) {
+    const MotionLimits small = {.01, .001, .001};
+    const double speeds[] = {0x1p-40, 1e-8, .0001, .000999999999, .001,
+                              .001000000001, .009999};
+    const double fractions[] = {.0001, .1, .9};
+    for (unsigned i = 0; i < sizeof(speeds)/sizeof(*speeds); ++i) {
+        double v = speeds[i], limit = small.velocity;
+        double stop = v*MotionBenchTransition(v, small)/2;
+        double full = (v+limit)*MotionBenchTransition(limit-v, small)/2 +
+                      limit*MotionBenchTransition(limit, small)/2;
+        for (unsigned n = 0; n < sizeof(fractions)/sizeof(*fractions); ++n) {
+            MotionInit(&m, 0, v, 0);
+            TEST_ASSERT_TRUE(MotionSetLimits(&m, small));
+            TEST_ASSERT_TRUE(MotionPosition(&m, stop+fractions[n]*(full-stop)));
+            Motion baseline = m;
+            TEST_ASSERT_TRUE(BaselineMotionPrepare(&baseline));
+            TEST_ASSERT_TRUE(MotionPrepare(&m));
+            Audit();
+            Motion candidate = m;
+            double duration = fmax(Duration(&baseline), Duration(&candidate));
+            for (int sample = 0; sample < 64; ++sample) {
+                TEST_ASSERT_TRUE(BaselineMotionTick(&baseline, (duration+.001)/64));
+                TEST_ASSERT_TRUE(MotionTick(&candidate, (duration+.001)/64));
+                /* The count-space tolerance permits a larger time offset
+                 * at tiny speeds. Compare position, not absolute duration. */
+                Near(baseline.now.p, candidate.now.p, 3e-5);
+            }
+            Near(m.target, candidate.now.p, 1e-6);
+        }
+    }
+}
 static void test_velocity_transition_shape_boundary(void) {
     const MotionLimits cases[] = {{4000,20000,200000}, {10000,3000,70000}, {10,1,1}};
     for (unsigned l = 0; l < sizeof(cases)/sizeof(*cases); ++l) {
@@ -452,6 +483,7 @@ static void test_velocity_transition_shape_boundary(void) {
 }
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_moving_small_peaks_keep_distance_budget);
     RUN_TEST(test_velocity_transition_shape_boundary);
     RUN_TEST(test_differential_random_moving_states);
     RUN_TEST(test_benchmark_inputs_match_oracle);
