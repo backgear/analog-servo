@@ -10,11 +10,24 @@ simulated CPU measurements, not bench-validated motion or real-time guarantees.
 # Uses ~/ittybench unless ITTYBENCH_ROOT or --ittybench selects another checkout.
 python3 tools/motion_bench/run.py
 python3 tools/motion_bench/run.py /tmp/motion.md --build /tmp/my-motion-run --jobs 4
+# Start a focused experiment without overwriting the published full-workload report:
+python3 tools/motion_bench/run.py --case random-moving --build /tmp/moving-probe
+python3 tools/motion_bench/run.py --case random-moving --build /tmp/moving-c-ordering \
+  --define MOTION_BIT_COMPARE=0
 # Explicit comparison, including both solver digests for the hardware report:
 python3 tools/motion_bench/run.py /tmp/comparison.md --compare-baseline
 ```
 
-The default report is `benchmarks/motion-qemu.md`; the default build root is
+`--case NAME` selects a shared workload case; repeat it to select several.
+Selected cases retain workload order and their original indices. The manifest
+records their names and marks whether the full workload ran. A subset's digest
+covers only the selected cases, not the full hardware workload. Unknown names
+are errors (`inside-stop-distance` is the stop/reversal case).
+`--define NAME=INTEGER` adds an experimental compiler definition and records it
+in the manifest. It does not select the frozen original solver.
+
+With `--case` and no output argument, the report goes to `<build>/report.md`.
+Otherwise the default report is `benchmarks/motion-qemu.md`; the default build root is
 `/tmp/servo-motion-qemu`. Each invocation creates a fresh `run-*` directory:
 
 - `<case>.pcs`: ittybench's binary PC trace.
@@ -72,6 +85,53 @@ model limitations. Cycle estimates are not calibrated guarantees or WCET
 bounds. Trace replay runs the model again and can take much longer than
 collection. PC traces can consume gigabytes; remove old `run-*` directories
 when they are no longer needed.
+
+## Inspect Append operands
+
+Capture all six main state-integration addition sites on the host, with case,
+sample, site, raw binary64 operand/result bits, and readable decimal operands:
+
+```sh
+perl tools/motion_bench/capture_append_operands.pl /tmp/append-operands
+perl tools/motion_bench/append_operand_paths.pl \
+  --case long-cruise --json /tmp/append-operands/long-cruise.json \
+  /tmp/append-operands/operands.tsv
+perl tools/test_append_operand_paths.pl
+```
+
+Omit `--case` to analyze all 19 cases. The Perl analyzer streams the trace and
+classifies exact zero, cancellation, doubling, integer, and Q-format paths;
+it does not infer representability from rounded decimal output. Tracing is
+host-only and cannot be enabled accidentally in a timed QEMU build.
+
+The capture also writes `audit.tsv` and fails if a plan or its existing audit
+fails. No arithmetic replacement is enabled: the production planner retains
+ordinary binary64 addition. For distributions and measured shortcut costs, see
+[`benchmarks/append-operand-paths.md`](../../benchmarks/append-operand-paths.md).
+
+## Compare complete runs
+
+The planner defaults to bit-based classification, weak-sign predicates, root
+zero testing, and ordered comparisons. For a conventional-predicate A/B build,
+set `MOTION_BIT_CLASSIFY`, `MOTION_BIT_WEAK_SIGN`, `MOTION_BIT_ROOT_ZERO`, and
+`MOTION_BIT_COMPARE` to `0` using four `--define` arguments. Keep the workload,
+compiler, and harness snapshot fixed. The ordering helpers preserve unordered
+NaN results, infinity ordering, and signed-zero equality; they do not reproduce
+signaling-NaN exception flags. They are not bench-validated.
+
+Sum measured cycles across complete runs with the readable Perl tool:
+
+```sh
+perl tools/motion_bench/compare_runs.pl --record /tmp/comparison.json \
+  /tmp/before-build /tmp/after-build
+```
+
+It requires complete optimized-only workloads with matching case order,
+sample counts, output digests, harness sources, and workload-driver hash.
+Per-case flash wait states must also match. It reports both cycle reduction
+and speedup (`before / after`), rather than adding percentages from individual
+helpers. The optional JSON record retains manifests and result summaries;
+large trace files remain in the run directories.
 
 No local harness copy is maintained in this repository; temporary run
 snapshots only record provenance. Run ittybench's own tests in its

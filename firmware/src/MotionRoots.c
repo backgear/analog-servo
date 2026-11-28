@@ -14,11 +14,18 @@
 static uint64_t Bits(double x) { uint64_t b; memcpy(&b, &x, sizeof(b)); return b; }
 static double Value(uint64_t b) { double x; memcpy(&x, &b, sizeof(x)); return x; }
 #define FRAC UINT64_C(0x000fffffffffffff)
+#ifndef MOTION_BIT_ROOT_ZERO
+#define MOTION_BIT_ROOT_ZERO 1
+#endif
 
 double MotionSqrt(double x) {
     uint64_t b = Bits(x);
     unsigned exponent = (unsigned)((b >> 52) & 0x7ffU);
+#if MOTION_BIT_ROOT_ZERO
+    if ((b & UINT64_C(0x7fffffffffffffff)) == 0) return x;
+#else
     if (x == 0) return x;
+#endif
     if (b >> 63) return NAN;
     if (exponent == 0x7ffU) return x;
     if (!exponent) return MotionSqrt(x * 0x1p54) * 0x1p-27;

@@ -25,11 +25,14 @@ and the plan/evaluation cycle diagnostics under real control and USB load.
 The lead adds command latency. It is time available for preparation, not a hard
 execution-time guarantee. The [L152 CPU bench](../benchmarks/l152-hardware.md)
 measured a **2.7371 ms** maximum at the rated 32 MHz, before the integer-bit
-range-check optimization. That optimization is not yet bench-validated. The
+range-check and comparison optimizations. Those changes are not yet
+bench-validated. The
 [QEMU report](../benchmarks/motion-qemu.md) runs the current optimized planner
 through the same 19 cases, all 256 sample indices, and audits: 4,864 plans per
 run. It uses the firmware compiler, no LTO, and one modeled flash wait state.
-Its largest upper estimate is **2.7184 ms**, not a proven worst-case bound.
+Its largest upper estimate is **2.4653 ms**, not a proven worst-case bound.
+The [predicate comparison](../benchmarks/softdouble-all-scenarios.md) records
+11.41% fewer total modeled cycles across all 19 cases with unchanged digests.
 The [hardware source manifest](../benchmarks/l152-bench-manifest.json) records
 the sources and output digests for the earlier hardware measurements. Each
 ittybench run records its own source hashes and digests. Use

@@ -18,6 +18,7 @@ SOURCES = (
     'src/MotionReference.c', 'src/MotionRoots.c', 'src/IntSqrt.c',
     'include/Motion.h', 'include/MotionRoots.h', 'include/MotionProfile.h',
     'include/MotionDiagnostics.h', 'include/IntSqrt.h', 'include/MotionRange.h',
+    'include/SoftDoublePredicates.h',
 )
 
 
@@ -66,6 +67,24 @@ def workload(header):
             not re.fullmatch(r'[a-zA-Z0-9_-]+', name) for name in names):
         raise ValueError('Invalid shared workload names')
     return names, samples
+
+
+def selected_cases(names, requested):
+    if not requested:
+        return list(enumerate(names))
+    unknown = set(requested) - set(names)
+    if unknown:
+        raise ValueError('Unknown case(s): ' + ', '.join(sorted(unknown)) +
+                         '; available: ' + ', '.join(names))
+    if len(set(requested)) != len(requested):
+        raise ValueError('Repeated case name')
+    return [(i, name) for i, name in enumerate(names) if name in requested]
+
+
+def experiment_define(value):
+    if not re.fullmatch(r'[A-Za-z_]\w*=[0-9]+', value):
+        raise argparse.ArgumentTypeError('expected NAME=INTEGER')
+    return value
 
 
 def completed_case(groups, output, index, name, samples, compare_baseline=False):
@@ -185,12 +204,15 @@ def run(args):
         shutil.copy2(ROOT / 'firmware' / name, dest)
     shutil.copy2(HERE / 'bench.c', build / 'source/bench.c')
     names, samples = workload((snap / SOURCES[0]).read_text())
+    cases = selected_cases(names, args.case)
+    if args.output is None:
+        args.output = args.build / 'report.md' if args.case else ROOT / 'benchmarks/motion-qemu.md'
     digests = [2166136261, 2166136261]
     combined = {}
     with ThreadPoolExecutor(max_workers=args.jobs) as executor:
         replays = Replays(executor, args.jobs)
         try:
-            for index, name in enumerate(names):
+            for ordinal, (index, name) in enumerate(cases):
                 # Reserve room before collecting another potentially GB-sized trace.
                 replays.room()
                 prefix = build / name
@@ -203,10 +225,11 @@ def run(args):
                            f'-DBENCH_DIGEST_0={digests[0]}U', f'-DBENCH_DIGEST_1={digests[1]}U',
                            '-I' + str(snap / 'include'), '-I' + str(snap / 'test/support'),
                            str(harness / 'start.c'), str(build / 'source/bench.c')]
+                command += ['-D' + define for define in args.define]
                 command += [str(snap / source) for source in SOURCES[2:5]]
                 subprocess.run(command + ['-o', str(elf), '-lm'], check=True, env=env)
                 trace = prefix.with_suffix('.pcs')
-                print(f'Collecting {index + 1}/{len(names)}: {name}', flush=True)
+                print(f'Collecting {ordinal + 1}/{len(cases)}: {name}', flush=True)
                 subprocess.run([str(harness / 'run_fast.sh'), str(elf), str(prefix)],
                                check=True, env=dict(env, QB_PC_TRACE=str(trace)))
                 groups = json.loads(prefix.with_suffix('.json').read_text())
@@ -226,7 +249,10 @@ def run(args):
     if harness_hashes(harness) != harness_sources:
         raise ValueError('ittybench sources changed during the run; refusing mixed provenance')
     solvers = ['baseline', 'candidate'] if args.compare_baseline else ['candidate']
-    manifest = dict(cases=len(names), samples=samples, solvers=solvers,
+    manifest = dict(cases=len(cases), case_names=[name for _, name in cases],
+                    case_indices=[index for index, _ in cases],
+                    full_workload=len(cases) == len(names), defines=args.define,
+                    samples=samples, solvers=solvers,
                     digests=digests if args.compare_baseline else [digests[1]],
                     json_sha256=sha(counts), bench_sha256=sha(build / 'source/bench.c'),
                     sources={name: sha(snap / name) for name in SOURCES},
@@ -248,7 +274,11 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('output', nargs='?', type=Path, default=ROOT / 'benchmarks/motion-qemu.md')
+    parser.add_argument('output', nargs='?', type=Path)
+    parser.add_argument('--case', action='append', default=[],
+                        help='shared workload case name (repeatable; default: all)')
+    parser.add_argument('--define', action='append', type=experiment_define, default=[],
+                        help='experimental compile definition NAME=INTEGER (repeatable)')
     parser.add_argument('--ittybench', type=Path, default=Path(os.environ.get('ITTYBENCH_ROOT', '~/ittybench')))
     parser.add_argument('--build', type=Path, default=Path('/tmp/servo-motion-qemu'))
     parser.add_argument('--toolchain', help='GCC Arm 7.2.1 bin directory (otherwise use PlatformIO)')

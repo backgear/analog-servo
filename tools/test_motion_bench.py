@@ -19,6 +19,21 @@ spec.loader.exec_module(runner)
 
 
 class MotionBenchTests(unittest.TestCase):
+    def test_named_case_selection(self):
+        names = ['first', 'random-moving', 'last']
+        self.assertEqual(runner.selected_cases(names, []), list(enumerate(names)))
+        self.assertEqual(runner.selected_cases(names, ['random-moving']), [(1, 'random-moving')])
+        self.assertEqual(runner.selected_cases(names, ['last', 'first']), [(0, 'first'), (2, 'last')])
+        for requested in (['missing'], ['first', 'first']):
+            with self.assertRaises(ValueError):
+                runner.selected_cases(names, requested)
+
+    def test_experiment_define(self):
+        self.assertEqual(runner.experiment_define('MOTION_BIT_CLASSIFY=1'), 'MOTION_BIT_CLASSIFY=1')
+        for value in ('-include=file', 'FLAG', 'FLAG=1 -O3', 'FLAG=1\n'):
+            with self.assertRaises(runner.argparse.ArgumentTypeError):
+                runner.experiment_define(value)
+
     def test_shared_workload(self):
         names, samples = runner.workload(
             (ROOT / 'firmware/test/support/MotionBenchCases.h').read_text())

@@ -26,6 +26,50 @@
 #include "MotionProfile.h"
 #include "MotionDiagnostics.h"
 #include "MotionRange.h"
+#include "SoftDoublePredicates.h"
+#ifndef MOTION_TRACE_APPEND_ADDS
+#define MOTION_TRACE_APPEND_ADDS 0
+#endif
+#if MOTION_TRACE_APPEND_ADDS
+#ifndef ANALOG_SERVO_NATIVE_TEST
+#error "Append operand tracing is host-only; never enable it in timed firmware"
+#endif
+#include <stdio.h>
+#include <inttypes.h>
+const char *motionAppendTraceCase;
+unsigned motionAppendTraceSample;
+#endif
+#ifndef MOTION_BIT_CLASSIFY
+#define MOTION_BIT_CLASSIFY 1
+#endif
+#ifndef MOTION_BIT_WEAK_SIGN
+#define MOTION_BIT_WEAK_SIGN 1
+#endif
+#ifndef MOTION_BIT_COMPARE
+#define MOTION_BIT_COMPARE 1
+#endif
+#if MOTION_BIT_COMPARE
+#define MotionLess MotionF64Less
+#define MotionLessEqual MotionF64LessEqual
+#define MotionEqual MotionF64Equal
+#define MotionZero MotionF64IsZero
+#define MotionPositive MotionF64Positive
+#define MotionNonnegative MotionF64Nonnegative
+#define MotionNonpositive MotionF64Nonpositive
+#else
+#define MotionLess(a, b) ((a) < (b))
+#define MotionLessEqual(a, b) ((a) <= (b))
+#define MotionEqual(a, b) ((a) == (b))
+#define MotionZero(a) ((a) == 0)
+#define MotionPositive(a) ((a) > 0)
+#define MotionNonnegative(a) ((a) >= 0)
+#define MotionNonpositive(a) ((a) <= 0)
+#endif
+#if MOTION_BIT_CLASSIFY
+#define MotionFinite MotionF64IsFinite
+#else
+#define MotionFinite isfinite
+#endif
 #ifdef MOTION_DIAGNOSTICS
 MotionDiagnostics motionDiagnostics;
 #endif
@@ -74,6 +118,29 @@ static MotionSample Integrate(MotionSample s, double j, double t) {
     s.a += j*t;
     return s;
 }
+#if MOTION_TRACE_APPEND_ADDS
+static double AppendAdd(double a, double b, const char *site) {
+    double result = a+b;
+    printf("ADD\t%s\t%u\t%s\t%016" PRIx64 "\t%016" PRIx64
+           "\t%016" PRIx64 "\t%.17g\t%.17g\n",
+           motionAppendTraceCase ? motionAppendTraceCase : "unlabelled",
+           motionAppendTraceSample, site, MotionF64Bits(a), MotionF64Bits(b),
+           MotionF64Bits(result), a, b);
+    return result;
+}
+/* Keep Integrate's expression grouping. No trace code or tags are compiled
+ * into ordinary firmware or timed benchmarks. */
+static MotionSample IntegrateAppend(MotionSample s, double j, double t) {
+    double pDelta = AppendAdd(AppendAdd(s.v*t, s.a*t*t/2, "p.v+a"),
+                             j*t*t*t/6, "p.delta+j");
+    s.p = AppendAdd(s.p, pDelta, "p.accumulate");
+    s.v = AppendAdd(s.v, AppendAdd(s.a*t, j*t*t/2, "v.a+j"), "v.accumulate");
+    s.a = AppendAdd(s.a, j*t, "a.accumulate");
+    return s;
+}
+#else
+#define IntegrateAppend Integrate
+#endif
 void MotionInit(Motion *m, double p, double v, double a) {
     memset(m, 0, sizeof(*m));
     m->now = m->end = (MotionSample){p, v, a};
@@ -120,29 +187,34 @@ static int InRange(MotionSample s) {
     return MotionSampleInRange(s);
 }
 static void CheckTime(Motion *m, MotionSample s, double j, double t, double duration) {
-    if (t > 0 && t < duration && !InRange(Integrate(s, j, t))) m->error = 1;
+    if (MotionPositive(t) && MotionLess(t, duration) && !InRange(Integrate(s, j, t))) m->error = 1;
 }
 static void Append(Motion *m, double t, double j, double a) {
-    if (t <= 0) return;
-    if (!isfinite(t) || m->count == MOTION_SEGMENTS) { m->error = 1; return; }
+    if (MotionNonpositive(t)) return;
+    if (!MotionFinite(t) || m->count == MOTION_SEGMENTS) { m->error = 1; return; }
     MP_START(appendStart);
     MotionSample s = m->end;
     s.a = a; /* equal at S-curve boundaries; may jump only with jerk disabled */
     MP_START(extremaStart);
     if (!InRange(s)) m->error = 1;
 #if MOTION_FAST_EXTREMA
-    MotionSample next = Integrate(s, j, t);
+    MotionSample next = IntegrateAppend(s, j, t);
+#if MOTION_BIT_WEAK_SIGN
+    int monotonicAcceleration = MotionF64SameWeakSign(a, next.a);
+    int sameVelocitySign = MotionF64SameWeakSign(s.v, next.v);
+#else
     int monotonicAcceleration = (a >= 0 && next.a >= 0) || (a <= 0 && next.a <= 0);
     int sameVelocitySign = (s.v >= 0 && next.v >= 0) || (s.v <= 0 && next.v <= 0);
+#endif
     /* With no acceleration sign change, velocity is monotonic. If its
      * endpoints have the same sign, position has no interior extremum. */
     if (!(monotonicAcceleration && sameVelocitySign)) {
 #endif
-    if (j == 0) {
-        if (a != 0) CheckTime(m, s, j, -s.v/a, t);
+    if (MotionZero(j)) {
+        if (!MotionZero(a)) CheckTime(m, s, j, -s.v/a, t);
     } else {
         double d = a*a - 2*j*s.v;
-        if (d >= 0) {
+        if (MotionNonnegative(d)) {
 #if MOTION_FAST_EXTREMA
             double root = sqrt(d);
             CheckTime(m, s, j, (-a + root)/j, t);
@@ -162,7 +234,7 @@ static void Append(Motion *m, double t, double j, double a) {
 #if MOTION_FAST_EXTREMA
     m->end = next;
 #else
-    m->end = Integrate(s, j, t);
+    m->end = IntegrateAppend(s, j, t);
 #endif
     if (!InRange(m->end)) m->error = 1;
     MP_END(6, integrateStart);
@@ -171,16 +243,16 @@ static void Append(Motion *m, double t, double j, double a) {
 /* Start with a=0; end at requested velocity with a=0. */
 static void ChangeVelocity(Motion *m, double target) {
     double dv = target - m->end.v;
-    if (dv == 0) return;
+    if (MotionZero(dv)) return;
     MP_START(velocityStart);
-    double sign = dv > 0 ? 1 : -1;
+    double sign = MotionPositive(dv) ? 1 : -1;
     double a = m->limits.acceleration, j = m->limits.jerk;
-    if (j == 0) {
+    if (MotionZero(j)) {
         Append(m, fabs(dv)/a, 0, sign*a);
     } else {
         double ramp = a/j, magnitude = fabs(dv);
         double tj, ta;
-        if (magnitude <= a*ramp) {
+        if (MotionLessEqual(magnitude, a*ramp)) {
             tj = sqrt(magnitude/j);
             ta = 0; /* A triangular ramp has no constant-acceleration phase. */
         } else {
@@ -197,13 +269,13 @@ static void ChangeVelocity(Motion *m, double target) {
 }
 static double TransitionTime(const Motion *m, double dv) {
     double a = m->limits.acceleration, j = m->limits.jerk;
-    if (dv <= 0) return 0;
-    if (j == 0) return dv/a;
+    if (MotionNonpositive(dv)) return 0;
+    if (MotionZero(j)) return dv/a;
     double ramp = a/j;
     /* In the triangular case dv = j*tj*tj, so dv/(j*tj) = tj.
      * Once acceleration is capped, total time is dv/a + a/j. Avoid
      * both the unnecessary square root and the general double division. */
-    if (dv <= a*ramp) return 2*sqrt(dv/j);
+    if (MotionLessEqual(dv, a*ramp)) return 2*sqrt(dv/j);
     return dv/a+ramp;
 }
 static double LegDistance(const Motion *m, double initial, double peak) {
@@ -214,9 +286,9 @@ static double LegDistance(const Motion *m, double initial, double peak) {
  * ChangeVelocity still constructs and checks the constant-jerk phases. */
 static double RestPeak(const Motion *m, double d) {
     double a = m->limits.acceleration, j = m->limits.jerk;
-    if (j == 0) return sqrt(d*a);
+    if (MotionZero(j)) return sqrt(d*a);
     double ramp = a/j;
-    if (d <= 2*a*ramp*ramp) {
+    if (MotionLessEqual(d, 2*a*ramp*ramp)) {
         double tj = cbrt(d/(2*j));
         return j*tj*tj;
     }
@@ -225,13 +297,13 @@ static double RestPeak(const Motion *m, double d) {
 }
 static double MovingPeak(Motion *m, double initial, double d, double limit) {
     double a = m->limits.acceleration, j = m->limits.jerk;
-    if (j == 0) return fmin(limit, sqrt(a*d + initial*initial/2));
+    if (MotionZero(j)) return fmin(limit, sqrt(a*d + initial*initial/2));
     double tolerance = MOTION_POSITION_TOLERANCE + 8*DBL_EPSILON*d;
 #if MOTION_CENTERED_TOLERANCE
     /* Newton approaches the root from above on many profiles. Aim halfway
      * inside the permitted undershoot instead of wasting iterations until
      * bisection happens to produce a below-target candidate. */
-    if (d-LegDistance(m, initial, initial) <= tolerance) return initial;
+    if (MotionLessEqual(d-LegDistance(m, initial, initial), tolerance)) return initial;
     double desired = d-tolerance/2;
 #else
     double desired = d;
@@ -259,14 +331,14 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         double dv = x*x;
         peak = initial+dv;
         double t1, dt1, t2, peakDt2;
-        if (dv <= threshold) {
+        if (MotionLessEqual(dv, threshold)) {
             t1 = x*triangularSlope;
             dt1 = triangularSlope;
         } else {
             t1 = dv*recipA+ramp;
             dt1 = 2*x*recipA;
         }
-        if (peak <= threshold) {
+        if (MotionLessEqual(peak, threshold)) {
             MD_COUNT(triangular);
 #ifdef MOTION_LIBM_ROOTS
             double inverseRoot = 1/sqrt(peak);
@@ -282,10 +354,10 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         }
         double distance = ((initial+peak)*t1 + peak*t2)/2;
         residual = distance-d;
-        if (residual <= 0 && -residual <= tolerance) return peak;
+        if (MotionNonpositive(residual) && MotionLessEqual(-residual, tolerance)) return peak;
         residual = distance-desired;
         if (i%4 == 0) progressResidual = fabs(residual);
-        if (residual > 0) hi = x;
+        if (MotionPositive(residual)) hi = x;
         else lo = x;
         /* Carry peak*d(t2)/dx directly: the triangular branch's division
          * by peak would be cancelled here, without changing the residual. */
@@ -295,47 +367,47 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
          * away a converging step merely because four iterations elapsed.
          * Forced midpoints can otherwise move us away from an almost-solved
          * root and require several bisections just to recover that progress. */
-        int forceMidpoint = i%4 == 3 && fabs(residual) > progressResidual/2;
-        if (!isfinite(next) || next <= lo || next >= hi || forceMidpoint) {
+        int forceMidpoint = i%4 == 3 && MotionLess(progressResidual/2, fabs(residual));
+        if (!MotionFinite(next) || MotionLessEqual(next, lo) || MotionLessEqual(hi, next) || forceMidpoint) {
             MD_COUNT(fallbacks);
 #ifdef MOTION_DIAGNOSTICS
             if (forceMidpoint) MD_COUNT(forcedMidpoints);
 #endif
             next = (lo+hi)/2;
         }
-        if (next == x) { MD_COUNT(stagnations); break; }
+        if (MotionEqual(next, x)) { MD_COUNT(stagnations); break; }
         x = next;
     }
     /* Never publish a result that missed the count-space error budget. */
-    if (fabs(LegDistance(m, initial, peak)-d) > tolerance) m->error = 1;
+    if (MotionLess(tolerance, fabs(LegDistance(m, initial, peak)-d))) m->error = 1;
     return peak;
 }
 static void PositionLeg(Motion *m) {
     double limit = m->limits.velocity;
     /* A lowered velocity limit cannot erase momentum. Recover continuously
      * before solving the remaining leg; never clamp the inherited state. */
-    if (fabs(m->end.v) > limit)
-        ChangeVelocity(m, m->end.v > 0 ? limit : -limit);
+    if (MotionLess(limit, fabs(m->end.v)))
+        ChangeVelocity(m, MotionPositive(m->end.v) ? limit : -limit);
     double remaining = m->target - m->end.p;
-    double sign = remaining >= 0 ? 1 : -1;
+    double sign = MotionNonnegative(remaining) ? 1 : -1;
     double initial = sign*m->end.v;
     double d = fabs(remaining);
-    if (initial < 0 || d < LegDistance(m, initial, initial)) {
+    if (MotionLess(initial, 0) || MotionLess(d, LegDistance(m, initial, initial))) {
         /* Wrong-way motion or insufficient runway: stop and reverse. This
          * is NOT the ordinary forward retarget path. */
         ChangeVelocity(m, 0);
         remaining = m->target - m->end.p;
-        sign = remaining >= 0 ? 1 : -1;
+        sign = MotionNonnegative(remaining) ? 1 : -1;
         initial = 0;
         d = fabs(remaining);
     }
-    if (d == 0) { m->end = (MotionSample){m->target, 0, 0}; return; }
+    if (MotionZero(d)) { m->end = (MotionSample){m->target, 0, 0}; return; }
     double peak = limit;
     double minimum = LegDistance(m, initial, peak);
     double cruise = 0;
-    if (d >= minimum) cruise = (d-minimum)/peak;
+    if (MotionLessEqual(minimum, d)) cruise = (d-minimum)/peak;
     else {
-        if (initial == 0) {
+        if (MotionZero(initial)) {
             MP_START(restStart);
             peak = fmin(limit, RestPeak(m, d));
             MP_END(2, restStart);
@@ -348,7 +420,7 @@ static void PositionLeg(Motion *m) {
          * not a position jump. A
          * relaxed root tolerance must not break the jerk-limited trajectory. */
         double residualDistance = d-LegDistance(m, initial, peak);
-        if (residualDistance > 0) cruise = residualDistance/peak;
+        if (MotionPositive(residualDistance)) cruise = residualDistance/peak;
     }
     ChangeVelocity(m, sign*peak);
     Append(m, cruise, 0, 0);
@@ -367,10 +439,10 @@ static int Plan(Motion *m) {
     plan.complete = 0;
     if (!InRange(plan.now)) return 0;
     double j = plan.limits.jerk;
-    if (j > 0 && plan.end.a != 0)
-        Append(&plan, fabs(plan.end.a)/j, plan.end.a > 0 ? -j : j, plan.end.a);
+    if (MotionPositive(j) && !MotionZero(plan.end.a))
+        Append(&plan, fabs(plan.end.a)/j, MotionPositive(plan.end.a) ? -j : j, plan.end.a);
     plan.end.a = 0;
-    if (!plan.paused && plan.positionMode && plan.limits.velocity > 0)
+    if (!plan.paused && plan.positionMode && MotionPositive(plan.limits.velocity))
         PositionLeg(&plan);
     else {
         double velocity = plan.paused || plan.positionMode ? 0 :
