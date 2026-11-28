@@ -2,8 +2,20 @@
 # Run the shared bench, not a runner-specific subset. OUTPUT is Markdown.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-# Match the compiler selected by ststm32@19.7.1 in firmware/platformio.ini.
-export QB_TOOLCHAIN=${QB_TOOLCHAIN:-$HOME/.platformio/packages/toolchain-gccarmnoneeabi@1.70201.0/bin}
+# Match ststm32@19.7.1. PlatformIO may use the unsuffixed package path
+# when only one compiler is installed; never silently pick another version.
+if [[ -z ${QB_TOOLCHAIN:-} ]]; then
+    for package in toolchain-gccarmnoneeabi@1.70201.0 toolchain-gccarmnoneeabi; do
+        candidate=$HOME/.platformio/packages/$package/bin
+        if [[ -x $candidate/arm-none-eabi-gcc ]] &&
+           [[ $("$candidate/arm-none-eabi-gcc" -dumpversion) == 7.2.1 ]]; then
+            export QB_TOOLCHAIN=$candidate
+            break
+        fi
+    done
+fi
+: "${QB_TOOLCHAIN:?Build firmware first to install GCC 7.2.1, or set QB_TOOLCHAIN explicitly}"
+export QB_CC=${QB_CC:-$QB_TOOLCHAIN/arm-none-eabi-gcc}
 source "$HERE/../env.sh"
 export QB_WS=${QB_WS:-1} # the L152 bench actually uses one flash wait state
 BUILD=${QB_MOTION_BUILD:-/tmp/servo-motion-qemu}

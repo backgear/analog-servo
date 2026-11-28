@@ -243,7 +243,7 @@ void PhaseSignWrite(int channel, int negative) { sCapturedSign[channel] = negati
  * 0, SignalIsActive()/AppAutotuneBusy() stay false), but the symbols must
  * still resolve. Trivial, behavior-free bodies. */
 int32_t AdcGetVelocityRaw(void) { return 0; }
-int32_t AnalogVelocityTick(int32_t rawAdcCode, int reversed) {
+int64_t AnalogVelocityTickQ8(int32_t rawAdcCode, int reversed) {
   (void)rawAdcCode; (void)reversed;
   return 0;
 }
