@@ -4,6 +4,7 @@
 #include <string.h>
 #include "Motion.h"
 #include "MotionQueue.h"
+#include "MotionRange.h"
 /* Independent frozen planner, renamed to keep both implementations linked. */
 #include "../support/MotionBaseline.c"
 #include "../support/MotionBenchCases.h"
@@ -481,8 +482,49 @@ static void test_velocity_transition_shape_boundary(void) {
         }
     }
 }
+static void CheckRangePredicate(MotionSample sample) {
+    int reference = isfinite(sample.p) && isfinite(sample.v) && isfinite(sample.a) &&
+                    sample.p >= INT32_MIN && sample.p <= INT32_MAX;
+    TEST_ASSERT_EQUAL_INT(reference, MotionSampleInRange(sample));
+}
+static void test_range_predicate_boundaries(void) {
+    double values[] = {
+        0, -0.0, nextafter(0, 1), nextafter(0, -1), DBL_MIN, -DBL_MIN,
+        DBL_MAX, -DBL_MAX, INFINITY, -INFINITY, NAN,
+        INT32_MIN, nextafter(INT32_MIN, -INFINITY), nextafter(INT32_MIN, INFINITY),
+        INT32_MAX, nextafter(INT32_MAX, -INFINITY), nextafter(INT32_MAX, INFINITY)
+    };
+    for (unsigned i = 0; i < sizeof(values)/sizeof(*values); ++i) {
+        CheckRangePredicate((MotionSample){values[i], 0, 0});
+        CheckRangePredicate((MotionSample){0, values[i], 0});
+        CheckRangePredicate((MotionSample){0, 0, values[i]});
+    }
+    /* Include both signs, signaling/quiet NaNs, and nonzero payloads. */
+    uint64_t special[] = {UINT64_C(0x7ff0000000000001), UINT64_C(0xfff0000000000001),
+                          UINT64_C(0x7ff8000000001234), UINT64_C(0xfff8000000001234)};
+    for (unsigned i = 0; i < sizeof(special)/sizeof(*special); ++i) {
+        double value;
+        memcpy(&value, &special[i], sizeof(value));
+        CheckRangePredicate((MotionSample){value, 0, 0});
+        CheckRangePredicate((MotionSample){0, value, 0});
+        CheckRangePredicate((MotionSample){0, 0, value});
+    }
+}
+static void test_range_predicate_random_bits(void) {
+    uint64_t bits = UINT64_C(0x123456789abcdef);
+    for (unsigned i = 0; i < 100000; ++i) {
+        bits ^= bits << 13; bits ^= bits >> 7; bits ^= bits << 17;
+        double value;
+        memcpy(&value, &bits, sizeof(value));
+        CheckRangePredicate((MotionSample){value, 0, 0});
+        CheckRangePredicate((MotionSample){0, value, 0});
+        CheckRangePredicate((MotionSample){0, 0, value});
+    }
+}
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_range_predicate_boundaries);
+    RUN_TEST(test_range_predicate_random_bits);
     RUN_TEST(test_moving_small_peaks_keep_distance_budget);
     RUN_TEST(test_velocity_transition_shape_boundary);
     RUN_TEST(test_differential_random_moving_states);

@@ -24,19 +24,23 @@ and the plan/evaluation cycle diagnostics under real control and USB load.
 
 The lead adds command latency. It is time available for preparation, not a hard
 execution-time guarantee. The [L152 CPU bench](../benchmarks/l152-hardware.md)
-measured a **2.7371 ms** maximum at the rated 32 MHz. The
-[QEMU report](../benchmarks/motion-qemu.md) runs the same 19 cases, all 256 sample
-indices, both solvers, and audits: 9,728 plans per run. It uses the firmware
-compiler, no LTO, and one modeled flash wait state to match the L152. Its largest
-candidate upper estimate is **2.9411 ms**, not a proven worst-case bound. The
-[source manifest](../benchmarks/l152-bench-manifest.json) records the compiled
-source hashes, workload dimensions, and output digests.
+measured a **2.7371 ms** maximum at the rated 32 MHz, before the integer-bit
+range-check optimization. That optimization is not yet bench-validated. The
+[QEMU report](../benchmarks/motion-qemu.md) runs the current optimized planner
+through the same 19 cases, all 256 sample indices, and audits: 4,864 plans per
+run. It uses the firmware compiler, no LTO, and one modeled flash wait state.
+Its largest upper estimate is **2.7184 ms**, not a proven worst-case bound.
+The [hardware source manifest](../benchmarks/l152-bench-manifest.json) records
+the sources and output digests for the earlier hardware measurements. Each
+ittybench run records its own source hashes and digests. Use
+`--compare-baseline` to include the original solver for a paired hardware
+comparison.
 
 The measured maximum leaves about 3.65 times isolated compute headroom against
 the 10 ms lead. Neither bench includes the full foreground poll, interrupt
 interference, or USB traffic. Measure late plans and scheduling jitter under
 that load before treating this as operational margin. Regenerate the reports
-with `tools/qemu_bench/motion/run.sh` and `tools/l152_benchmark_report.py`;
+with `python3 tools/motion_bench/run.py` and `tools/l152_benchmark_report.py`;
 [`tools/README-l152-benchmark.md`](../tools/README-l152-benchmark.md) describes the
 workload, physical amplifier inhibit, and recovery steps.
 
