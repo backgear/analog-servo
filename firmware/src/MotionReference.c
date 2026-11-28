@@ -258,7 +258,7 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         MD_COUNT(iterations);
         double dv = x*x;
         peak = initial+dv;
-        double t1, dt1, t2, dt2;
+        double t1, dt1, t2, peakDt2;
         if (dv <= threshold) {
             t1 = x*triangularSlope;
             dt1 = triangularSlope;
@@ -274,11 +274,11 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
             double inverseRoot = MotionReciprocalSqrt(peak);
 #endif
             t2 = peak*inverseRoot*triangularSlope;
-            dt2 = x*triangularSlope*inverseRoot;
+            peakDt2 = x*t2;
         } else {
             MD_COUNT(capped);
             t2 = peak*recipA+ramp;
-            dt2 = 2*x*recipA;
+            peakDt2 = peak*(2*x*recipA);
         }
         double distance = ((initial+peak)*t1 + peak*t2)/2;
         residual = distance-d;
@@ -287,7 +287,9 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         if (i%4 == 0) progressResidual = fabs(residual);
         if (residual > 0) hi = x;
         else lo = x;
-        double slope = x*(t1+t2) + ((initial+peak)*dt1+peak*dt2)/2;
+        /* Carry peak*d(t2)/dx directly: the triangular branch's division
+         * by peak would be cancelled here, without changing the residual. */
+        double slope = x*(t1+t2) + ((initial+peak)*dt1+peakDt2)/2;
         double next = x-residual/slope;
         /* Keep shrinking the bracket when Newton stalls, but do not throw
          * away a converging step merely because four iterations elapsed.
