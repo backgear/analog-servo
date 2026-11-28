@@ -2,7 +2,10 @@
 #define MOTION_BENCH_CASES_H
 #include "Motion.h"
 #include <math.h>
-/* Fixed inputs shared by host and standalone MCU timing. No motor is involved. */
+/* One workload for hardware and QEMU: every case, every sample, both solvers.
+ * Fixed cases intentionally repeat; randomized cases use all sample indices.
+ * Change this definition, not a runner-local sample count. No motor involved. */
+#define MOTION_BENCH_SAMPLES 256
 typedef struct {
     const char *name;
     double p, v, a, target;
@@ -79,5 +82,25 @@ static void MotionBenchInit(Motion *m, const MotionBenchCase *c, unsigned sample
     if (c->position) MotionPosition(m,c->target);
     else MotionVelocity(m,c->target);
     MotionPause(m,c->paused);
+}
+/* Untimed invariants and digest, shared by QEMU and the physical CPU bench. */
+static inline uint32_t MotionBenchAudit(const Motion *m, uint32_t *hash) {
+    const unsigned char *bytes = (const unsigned char *)m;
+    for (unsigned i = 0; i < sizeof(*m); ++i) *hash = (*hash^bytes[i])*16777619U;
+    uint32_t failures = 0;
+    for (int i = 0; i < m->count; ++i) {
+        MotionSegment s = m->segment[i];
+        double t = s.seconds;
+        MotionSample next = i+1 == m->count ? m->end : m->segment[i+1].start;
+        double p = s.start.p+s.start.v*t+s.start.a*t*t/2+s.jerk*t*t*t/6;
+        double v = s.start.v+s.start.a*t+s.jerk*t*t/2;
+        double a = s.start.a+s.jerk*t;
+        if (!isfinite(p) || !isfinite(v) || !isfinite(a) ||
+            fabs(p-next.p) > 1e-5 || fabs(v-next.v) > 1e-6 ||
+            (m->limits.jerk > 0 &&
+             (fabs(a-next.a) > 1e-6 || fabs(s.jerk) > m->limits.jerk*(1+1e-12))))
+            ++failures;
+    }
+    return failures;
 }
 #endif

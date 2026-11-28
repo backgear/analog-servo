@@ -12,10 +12,9 @@
 #endif
 
 /* g2 influenced the planner architecture and the choice of Newton over
- * pure bisection. This solver keeps its own brackets and fallback steps.
- * 0 = original search, 1 = rest fast path only, 2 = safeguarded Newton. */
-#ifndef MOTION_SOLVER
-#define MOTION_SOLVER 2
+ * pure bisection. This solver keeps its own brackets and fallback steps. */
+#ifdef MOTION_SOLVER
+#error "MOTION_SOLVER is no longer selectable; this planner uses safeguarded Newton"
 #endif
 #ifndef MOTION_FAST_COPY
 #define MOTION_FAST_COPY 1
@@ -25,6 +24,10 @@
 #endif
 #include <string.h>
 #include "MotionProfile.h"
+#include "MotionDiagnostics.h"
+#ifdef MOTION_DIAGNOSTICS
+MotionDiagnostics motionDiagnostics;
+#endif
 #if defined(MOTION_PROFILE) && !defined(MOTION_VARIANT_BUILD)
 volatile uint32_t motionProfileCycles[7];
 #endif
@@ -193,7 +196,6 @@ static double LegDistance(const Motion *m, double initial, double peak) {
     return (initial+peak)*TransitionTime(m, peak-initial)/2 +
            peak*TransitionTime(m, peak)/2;
 }
-#if MOTION_SOLVER > 0
 /* Symmetric rest-to-rest leg. Solve distance without an iterative search;
  * ChangeVelocity still constructs and checks the constant-jerk phases. */
 static double RestPeak(const Motion *m, double d) {
@@ -207,8 +209,6 @@ static double RestPeak(const Motion *m, double d) {
     /* d = v*(v/a + a/j). Rationalized root avoids cancellation. */
     return 2*d/(sqrt(ramp*ramp + 4*d/a) + ramp);
 }
-#endif
-#if MOTION_SOLVER > 1
 static double MovingPeak(Motion *m, double initial, double d, double limit) {
     double a = m->limits.acceleration, j = m->limits.jerk;
     if (j == 0) return fmin(limit, sqrt(a*d + initial*initial/2));
@@ -241,6 +241,7 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
     double lo = 0, hi = sqrt(limit-initial), x = hi/2;
     double peak = initial, residual = INFINITY;
     for (int i = 0; i < 64; ++i) {
+        MD_COUNT(iterations);
         double dv = x*x;
         peak = initial+dv;
         double t1, dt1, t2, dt2;
@@ -252,6 +253,7 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
             dt1 = 2*x*recipA;
         }
         if (peak <= threshold) {
+            MD_COUNT(triangular);
 #ifdef MOTION_LIBM_ROOTS
             double inverseRoot = 1/sqrt(peak);
 #else
@@ -260,6 +262,7 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
             t2 = peak*inverseRoot*triangularSlope;
             dt2 = x*triangularSlope*inverseRoot;
         } else {
+            MD_COUNT(capped);
             t2 = peak*recipA+ramp;
             dt2 = 2*x*recipA;
         }
@@ -271,16 +274,20 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         else lo = x;
         double slope = x*(t1+t2) + ((initial+peak)*dt1+peak*dt2)/2;
         double next = x-residual/slope;
-        if (!isfinite(next) || next <= lo || next >= hi || i%4 == 3)
+        if (!isfinite(next) || next <= lo || next >= hi || i%4 == 3) {
+            MD_COUNT(fallbacks);
+#ifdef MOTION_DIAGNOSTICS
+            if (i%4 == 3) MD_COUNT(forcedMidpoints);
+#endif
             next = (lo+hi)/2;
-        if (next == x) break;
+        }
+        if (next == x) { MD_COUNT(stagnations); break; }
         x = next;
     }
     /* Never publish a result that missed the count-space error budget. */
     if (fabs(LegDistance(m, initial, peak)-d) > tolerance) m->error = 1;
     return peak;
 }
-#endif
 static void PositionLeg(Motion *m) {
     double limit = m->limits.velocity;
     /* A lowered velocity limit cannot erase momentum. Recover continuously
@@ -306,35 +313,20 @@ static void PositionLeg(Motion *m) {
     double cruise = 0;
     if (d >= minimum) cruise = (d-minimum)/peak;
     else {
-#if MOTION_SOLVER > 0
         if (initial == 0) {
             MP_START(restStart);
             peak = fmin(limit, RestPeak(m, d));
             MP_END(2, restStart);
-        } else
-#endif
-        {
-#if MOTION_SOLVER > 1
+        } else {
             MP_START(searchStart);
             peak = MovingPeak(m, initial, d, limit);
             MP_END(3, searchStart);
-#else
-            double lo = initial, hi = peak;
-            for (int i = 0; i < 48; ++i) {
-                double mid = (lo+hi)/2;
-                if (LegDistance(m, initial, mid) > d) hi = mid;
-                else lo = mid;
-            }
-            peak = (lo+hi)/2;
-#endif
         }
-#if MOTION_SOLVER > 1
         /* g2's shortfall idea: spend an undershoot as a short coast/cruise,
          * not a position jump. A
          * relaxed root tolerance must not break the jerk-limited trajectory. */
         double residualDistance = d-LegDistance(m, initial, peak);
         if (residualDistance > 0) cruise = residualDistance/peak;
-#endif
     }
     ChangeVelocity(m, sign*peak);
     Append(m, cruise, 0, 0);

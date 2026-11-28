@@ -13,6 +13,19 @@ It also estimates **cycles**, as a band plus a single best guess (see
     of the exact instruction trace. Use it to compare two versions of the
     same code, then confirm on hardware with the DWT cycle counter.
 
+## Full shared planner bench
+
+[`motion/run.sh`](motion/README.md) runs the same cases, all 256 sample indices,
+both solvers, and audits as the L152 CPU bench. It defaults to one modeled wait
+state to match that board. Hardware/QEMU reports reject mismatched coverage or
+output digests.
+
+`run_fast.sh ELF PREFIX` applies the same model through a single-vCPU QEMU
+plugin, without a per-instruction text log. It still executes/counts the full
+workload. Its binary aggregates are decoded by `count.py`; tests compare it
+against the text tracer at all three wait-state settings. See the motion
+README for plugin build dependencies. The generic text runner remains below.
+
 ## Comparison settings and optional self-check
 
 The runner defaults to **two modeled flash wait states**. The F103 firmware at
