@@ -59,6 +59,7 @@ static void FaultLatch(FaultReason reason) {
 }
 
 void FaultLatchWatchdogReset(void) { FaultLatch(FAULT_WATCHDOG_RESET); }
+void FaultTrajectoryError(void) { FaultLatch(FAULT_TRAJECTORY); }
 
 void FaultInit(void) {
   sLatched = 0;

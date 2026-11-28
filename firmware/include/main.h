@@ -270,6 +270,12 @@ int32_t AppGetLastHallSector(void);
  * TICK_ACTIVE_PIN (gpio.h) lets a logic analyzer measure externally. */
 uint32_t AppGetLastTickCycles(void);   /* whole-ISR DWT cycles, last tick */
 uint32_t AppGetMaxTickCycles(void);    /* peak since boot */
+uint32_t AppGetMotionPlanCyclesMax(void);
+uint32_t AppGetMotionEvalCyclesMax(void);
+uint32_t AppGetMotionLastCycles(void);
+uint32_t AppGetTickDtMin(void);
+uint32_t AppGetTickDtMax(void);
+uint32_t AppGetMotionLatePlans(void);
 int32_t  AppGetLastTickLoadPct(void);  /* integer percent of the 1kHz period */
 
 /* GNU build-ID of the running image, kept in flash by ld/STM32*_FLASH.ld: points

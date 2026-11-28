@@ -18,6 +18,7 @@ typedef enum {
   FAULT_FOLLOWING_ERROR,   /* following error escalated to a hard fault (config-gated, see below) */
   FAULT_SUSTAINED_CURRENT, /* |torqueCommand| pegged high for too long -- see below, on by default */
   FAULT_WATCHDOG_RESET,   /* IWDG recovered a stalled control tick; explicit recovery */
+  FAULT_TRAJECTORY,        /* invalid reference or exceeded planner/tick budget */
   FAULT_COUNT
 } FaultReason;
 
@@ -27,7 +28,7 @@ typedef enum {
  * apart as faults are added. No brackets -- callers wrap it in whatever
  * their own JSON shape needs (a "choices" array vs. a bare value list). */
 #define FAULT_REASON_NAMES_JSON \
-  "\"none\",\"polarity\",\"zero_encoder\",\"endstop\",\"following_error\",\"sustained_current\",\"watchdog_reset\""
+  "\"none\",\"polarity\",\"zero_encoder\",\"endstop\",\"following_error\",\"sustained_current\",\"watchdog_reset\",\"trajectory\""
 
 void FaultInit(void);
 /* Called during startup, after outputs and FaultInit(), before ticking. */
@@ -44,6 +45,7 @@ void FaultTick(int32_t torqueCommand, int32_t velocityActual, int32_t positionEr
 
 /* EXTI9 handler body -- immediate latch, no windowing needed. */
 void FaultEndstopIsr(void);
+void FaultTrajectoryError(void); /* immediate latch, same output-safe path */
 
 int         FaultIsLatched(void);
 FaultReason FaultGetReason(void);
