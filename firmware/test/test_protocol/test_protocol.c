@@ -105,6 +105,12 @@ static uint32_t sDiagTickCycles = 0, sDiagMaxTickCycles = 0;
 static int32_t  sDiagTickLoadPct = 0;
 uint32_t AppGetLastTickCycles(void) { return sDiagTickCycles; }
 uint32_t AppGetMaxTickCycles(void) { return sDiagMaxTickCycles; }
+uint32_t AppGetMotionPlanCyclesMax(void) { return 123; }
+uint32_t AppGetMotionEvalCyclesMax(void) { return 456; }
+uint32_t AppGetMotionLastCycles(void) { return 789; }
+uint32_t AppGetTickDtMin(void) { return 71999; }
+uint32_t AppGetTickDtMax(void) { return 72001; }
+uint32_t AppGetMotionLatePlans(void) { return 0; }
 int32_t  AppGetLastTickLoadPct(void) { return sDiagTickLoadPct; }
 static const uint8_t *sBuildId = NULL;
 static uint32_t sBuildIdLen = 0;
@@ -695,7 +701,7 @@ static void test_monitor_schema_json_describes_the_real_frame(void) {
    * read FAULT_REASON_NAMES_JSON, so this also guards against the two
    * drifting apart (see Fault.h). */
   TEST_ASSERT_NOT_NULL(strstr(json, "\"fault_reasons\":[\"none\",\"polarity\",\"zero_encoder\","
-                                      "\"endstop\",\"following_error\",\"sustained_current\",\"watchdog_reset\"]"));
+                                      "\"endstop\",\"following_error\",\"sustained_current\",\"watchdog_reset\",\"trajectory\"]"));
   TEST_ASSERT_NOT_NULL(strstr(json, "\"rx_commands\""));
   TEST_ASSERT_EQUAL_CHAR('\n', json[strlen(json) - 1]);   /* single trailing newline, no CRLF */
 }

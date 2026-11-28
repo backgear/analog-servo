@@ -58,7 +58,7 @@ FRAME_LEN = struct.calcsize(STRUCT_FMT)
 FIELD_OFFSETS = field_offsets(FIELDS)
 
 MODE_NAMES = ("stepdir", "host", "analog")
-FAULT_REASON_NAMES = ("none", "polarity", "zero_encoder", "endstop", "following_error", "sustained_current", "watchdog_reset")
+FAULT_REASON_NAMES = ("none", "polarity", "zero_encoder", "endstop", "following_error", "sustained_current", "watchdog_reset", "trajectory")
 
 
 def crc8(data):

@@ -146,6 +146,7 @@ static const char *FaultReasonName(FaultReason r) {
     case FAULT_ENDSTOP:         return "endstop";
     case FAULT_FOLLOWING_ERROR: return "following_error";
     case FAULT_SUSTAINED_CURRENT: return "sustained_current";
+    case FAULT_TRAJECTORY: return "trajectory";
     default:                    return "none";
   }
 }
@@ -366,6 +367,12 @@ static void getCommutationLearnActive(char *b, size_t n) { TinyFormat(b, n, "%d"
 static void getCommutationLearnFailed(char *b, size_t n) { TinyFormat(b, n, "%d", AppGetCommutationLearnFailed()); }
 static void getCommutationDetectPolesActive(char *b, size_t n) { TinyFormat(b, n, "%d", AppCommutationDetectPolesBusy()); }
 static void getCommutationDetectPolesFailed(char *b, size_t n) { TinyFormat(b, n, "%d", AppGetCommutationDetectPolesFailed()); }
+static void getMotionPlanMax(char *b, size_t n) { TinyFormat(b, n, "%lu", (unsigned long)AppGetMotionPlanCyclesMax()); }
+static void getMotionEvalMax(char *b, size_t n) { TinyFormat(b, n, "%lu", (unsigned long)AppGetMotionEvalCyclesMax()); }
+static void getMotionLast(char *b, size_t n) { TinyFormat(b, n, "%lu", (unsigned long)AppGetMotionLastCycles()); }
+static void getTickDtMin(char *b, size_t n) { TinyFormat(b, n, "%lu", (unsigned long)AppGetTickDtMin()); }
+static void getTickDtMax(char *b, size_t n) { TinyFormat(b, n, "%lu", (unsigned long)AppGetTickDtMax()); }
+static void getMotionLate(char *b, size_t n) { TinyFormat(b, n, "%lu", (unsigned long)AppGetMotionLatePlans()); }
 
 static void getDiagTickCycles(char *b, size_t n)   { TinyFormat(b, n, "%lu", (unsigned long)AppGetLastTickCycles()); }
 static void getDiagTickCyclesMax(char *b, size_t n) { TinyFormat(b, n, "%lu", (unsigned long)AppGetMaxTickCycles()); }
@@ -629,6 +636,12 @@ static const var_entry_t kVars[] = {
 #endif /* ANALOG_SERVO_HAS_AUTOTUNE */
   { "diag.tick_cycles",     getDiagTickCycles,     NULL, UINT_META("cpu_cycle") },
   { "diag.tick_cycles_max", getDiagTickCyclesMax,  NULL, UINT_META("cpu_cycle") },
+  { "diag.motion_plan_cycles_max", getMotionPlanMax, NULL, UINT_META("cpu_cycle") },
+  { "diag.motion_eval_cycles_max", getMotionEvalMax, NULL, UINT_META("cpu_cycle") },
+  { "diag.motion_cycles", getMotionLast, NULL, UINT_META("cpu_cycle") },
+  { "diag.tick_dt_cycles_min", getTickDtMin, NULL, UINT_META("cpu_cycle") },
+  { "diag.tick_dt_cycles_max", getTickDtMax, NULL, UINT_META("cpu_cycle") },
+  { "diag.motion_late_plans", getMotionLate, NULL, UINT_META("count") },
   { "diag.tick_load_pct",   getDiagTickLoadPct,    NULL, INT_META("percent") },
   { "build.id",             getBuildId,            NULL, "\"type\":\"hex\",\"unit\":\"bytes\"" },
   { NULL, NULL, NULL, NULL },

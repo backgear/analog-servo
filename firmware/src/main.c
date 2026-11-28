@@ -18,9 +18,8 @@
 #include "StepDir.h"
 #include "Output.h"
 #include "Control.h"
-#include "Ramp.h"
+#include "MotionQueue.h"
 #include "GainGlide.h"
-#include "PositionMove.h"
 #include "Analog.h"
 #include "Adc.h"
 #include "Fault.h"
@@ -129,9 +128,11 @@ static ServoMode      sMode = SERVO_MODE_STEPDIR;
 static int        sEnabled = 0;
 static int32_t     sCommandedVelocity = 0;
 static ConfigData  sConfig;
-static RampState   sRamp;
-static PositionMoveState sPositionMove;   /* position.command -- shares sRamp above, see
-                                              PositionMove.h */
+static MotionQueue sMotionQueue;
+static int sMotionValid = 0;
+static int sPositionRequested = 0;
+static int32_t sPositionCommand = 0;
+static uint32_t sMotionPlanCyclesMax, sMotionEvalCyclesMax, sMotionLastCycles;
 static int32_t     sPositionTargetAccum = 0;
 static uint32_t    sLastCycles = 0;
 
@@ -230,6 +231,7 @@ static int     sLastHwEnableAsserted = 0;
 
 static uint32_t sLastTickCycles = 0;   /* whole-ISR DWT cycle count, last tick */
 static uint32_t sMaxTickCycles = 0;    /* peak since boot -- see AppGetMaxTickCycles() */
+static uint32_t sTickDtMin = UINT32_MAX, sTickDtMax;
 
 static void ApplyConfigToModules(void) {
   ControlGains gains = {
@@ -252,8 +254,8 @@ static void ApplyConfigToModules(void) {
   FaultSetSustainedCurrentConfig(sConfig.sustainedCurrentMinTorque, sConfig.sustainedCurrentWindowTicks);
   OutputSetZeroTrim(sConfig.zeroTrim);
   AnalogVelocitySetConfig(sConfig.analogVelocityScaleQ8, sConfig.analogVelocityHysteresisCounts);
-  RampSetAcceleration(&sRamp, sConfig.rampAccelCountsPerTickPerSec);
-  RampSetJerk(&sRamp, sConfig.velocityJerk);
+  /* Motion limits are snapshotted by the ISR, not copied into planner
+   * state by foreground setters. */
   __set_PRIMASK(primask);
 }
 
@@ -262,12 +264,9 @@ int AppSetServoMode(ServoMode mode) {
   sMode = mode;
   sConfig.servoMode = (uint8_t)mode;
   sPositionTargetAccum = EncoderGetPositionCounts();   /* don't yank the axis on a mode switch */
-  RampInit(&sRamp);
-  RampSetAcceleration(&sRamp, sConfig.rampAccelCountsPerTickPerSec);
-  RampSetJerk(&sRamp, sConfig.velocityJerk);   /* RampInit() resets to
-    its own hardcoded default -- restore the configured rate immediately */
-  PositionMoveInit(&sPositionMove);   /* a position_cmd move from before this switch must
-    never resurface stale after a trip through another mode */
+  sMotionValid = 0;
+  sPositionRequested = 0;
+  sPositionCommand = 0; /* switching modes cancels the retained move */
   AnalogVelocityReset();   /* Mode C: never inherit a stale hysteresis-held raw code */
   return 0;
 }
@@ -283,11 +282,10 @@ void AppSetEnabled(int enabled) {
   if (sEnabled) {
     ControlReset();
     sPositionTargetAccum = EncoderGetPositionCounts();
-    RampInit(&sRamp);
-    RampSetAcceleration(&sRamp, sConfig.rampAccelCountsPerTickPerSec);
-    RampSetJerk(&sRamp, sConfig.velocityJerk);
-    /* Deliberately NOT PositionMoveInit()'d here, unlike AppSetServoMode() --
-       disabling mid-move is a pause, not a cancel. */
+    /* Torque-off is not a controlled stop. Rebase at the encoder with
+     * reference v/a=0, retaining the endpoint. Hardware-enable instead
+     * brakes and resumes through MotionPause without a state reset. */
+    sMotionValid = 0;
   }
   __set_PRIMASK(primask);
 }
@@ -310,11 +308,15 @@ void AppSetCommutationConfig(int32_t polePairs, int32_t countsPerElecRev) {
 }
 
 int32_t AppGetCommandedVelocity(void) { return sCommandedVelocity; }
-void    AppSetCommandedVelocity(int32_t countsPerTick) { sCommandedVelocity = countsPerTick; }
+void AppSetCommandedVelocity(int32_t countsPerTick) {
+  sCommandedVelocity = countsPerTick;
+  sPositionRequested = 0; /* explicit jog handoff, without resetting v/a */
+}
 
-int32_t AppGetPositionCmd(void) { return PositionMoveGetTarget(&sPositionMove); }
-void    AppSetPositionCmd(int32_t targetPositionCounts) {
-  PositionMoveSetTarget(&sPositionMove, targetPositionCounts);
+int32_t AppGetPositionCmd(void) { return sPositionCommand; }
+void AppSetPositionCmd(int32_t targetPositionCounts) {
+  sPositionCommand = targetPositionCounts;
+  sPositionRequested = 1;
 }
 
 int AppResetPosition(void) {
@@ -337,10 +339,9 @@ int AppResetPosition(void) {
   (void)StepDirGetDeltaCounts(); /* discard pending step input at new origin */
   sPositionTargetAccum = 0;
   sCommandedVelocity = 0;
-  PositionMoveInit(&sPositionMove);
-  RampInit(&sRamp);
-  RampSetAcceleration(&sRamp, sConfig.rampAccelCountsPerTickPerSec);
-  RampSetJerk(&sRamp, sConfig.velocityJerk);
+  sMotionValid = 0;
+  sPositionRequested = 0;
+  sPositionCommand = 0;
   ControlReset();
   AnalogVelocityReset();
   sLastCommandedPosition = sLastCommandedVelocity = 0;
@@ -673,18 +674,23 @@ int        AppGetSignalCycleStart(void) { return SignalCycleStartPulse(); }
 /* Where the velocity command comes from (SERVO_MODE_VELOCITY: the CLI's
  * velocity.command; SERVO_MODE_ANALOG: the ADC) -- not called for
  * SERVO_MODE_STEPDIR at all, that mode doesn't use a velocity command. */
-static int32_t ComputeCommandedVelocity(void) {
-  int32_t velocityCmd = sCommandedVelocity;
+static int64_t ComputeCommandedVelocityQ8(void) {
+  int64_t velocityCmdQ8 = (int64_t)sCommandedVelocity*256;
   if (sMode == SERVO_MODE_ANALOG) {
     int32_t rawAdc = AdcGetVelocityRaw();
     int reversed = (HAL_GPIO_ReadPin(ANALOG_REVERSE_GPIO_PORT, ANALOG_REVERSE_PIN) == GPIO_PIN_RESET);
-    velocityCmd = AnalogVelocityTick(rawAdc, reversed);
+    velocityCmdQ8 = AnalogVelocityTickQ8(rawAdc, reversed);
     sLastAnalogRawAdc = rawAdc;
     sLastAnalogReversed = reversed;
-    sCommandedVelocity = velocityCmd;   /* keep velocity.command's telemetry live */
+    /* Integer registry readback stays in counts/tick. The trajectory below
+     * receives the fractional command rather than this lossy readback. */
+    int64_t whole = velocityCmdQ8/256;
+    sCommandedVelocity = whole > INT32_MAX ? INT32_MAX :
+                         whole < INT32_MIN ? INT32_MIN : (int32_t)whole;
   }
-  int32_t limit = CommandVelocityLimit();
-  return velocityCmd > limit ? limit : velocityCmd < -limit ? -limit : velocityCmd;
+  int64_t limitQ8 = (int64_t)CommandVelocityLimit()*256;
+  return velocityCmdQ8 > limitQ8 ? limitQ8 :
+         velocityCmdQ8 < -limitQ8 ? -limitQ8 : velocityCmdQ8;
 }
 
 void AppControlTick(void) {
@@ -706,6 +712,8 @@ void AppControlTick(void) {
   uint32_t nowCycles = DWT->CYCCNT;
   uint32_t dtCycles = nowCycles - sLastCycles;
   sLastCycles = nowCycles;
+  if (dtCycles < sTickDtMin) sTickDtMin = dtCycles;
+  if (dtCycles > sTickDtMax) sTickDtMax = dtCycles;
 
   int32_t velocityActual = EncoderGetDeltaSinceLastTick();
   if (velocityActual != 0) sStationaryTicks = 0;
@@ -741,6 +749,7 @@ void AppControlTick(void) {
   int32_t torqueCommand = 0;
 
   if (sLearningActive) {
+    sMotionValid = 0;
     ControlSetTorqueScale(CONTROL_TORQUE_SCALE_FULL_Q8);   /* doesn't run ControlTick, but keep
                                                              it correct-by-construction */
     torqueCommand = POLARITY_LEARN_TEST_TORQUE;
@@ -833,6 +842,7 @@ void AppControlTick(void) {
     }
 #endif /* ANALOG_SERVO_TWO_PHASE_DRIVE */
   } else if (AppAutotuneBusy()) {
+    sMotionValid = 0;
     /* Bypasses the cascade entirely -- the relay drives torque directly off
      * velocityActual's sign, it isn't pursuing a position target. Dead on
      * F103 (AppAutotuneBusy() permanently returns 0 there -- see its own
@@ -846,6 +856,7 @@ void AppControlTick(void) {
 #endif
     if (sConfig.polarityLearned) torqueCommand *= sConfig.polaritySign;
   } else if (SignalIsActive()) {
+    sMotionValid = 0;
     HAL_GPIO_WritePin(SIGNAL_BUSY_GPIO_PORT, SIGNAL_BUSY_PIN, GPIO_PIN_SET);   /* see
       gpio.h's SIGNAL_BUSY_PIN -- brackets just this branch, narrower than
       TICK_ACTIVE_PIN's whole-ISR window */
@@ -890,34 +901,35 @@ void AppControlTick(void) {
     if (sMode == SERVO_MODE_STEPDIR) {
       /* No velocity-ramp concept in Mode A -- while hw-disabled, incoming
        * STEP pulses are dropped rather than accumulated. */
+      sMotionValid = 0;
       int32_t stepDelta = hwEnableAsserted ? StepDirGetDeltaCounts() : 0;
       sPositionTargetAccum += stepDelta;
       positionTarget = sPositionTargetAccum;
       sLastCommandedPosition = positionTarget;
     } else {
-      /* Mode B (host-commanded) or Mode C (analog-commanded) velocity --
-       * ramps through the same Ramp.c accel/decel limiter into the shared
-       * position-target accumulator. */
-      int32_t velocityCmd = ComputeCommandedVelocity();
-      int32_t rampedVelocity;
-      positionTrajectoryActive = PositionMoveIsActive(&sPositionMove);
-      if (positionTrajectoryActive) {
-        if (!hwEnableAsserted) {
-          RampSetTarget(&sRamp, 0);
-          rampedVelocity = RampSmoothTick(&sRamp, dtCycles);
-        } else {
-          rampedVelocity = PositionMoveTick(&sPositionMove, &sRamp, sPositionTargetAccum,
-                                             CommandVelocityLimit(), dtCycles);
-        }
-      } else {
-        if (!hwEnableAsserted) velocityCmd = 0;   /* ramp DOWN to zero, not an instant cut */
-        RampSetTarget(&sRamp, velocityCmd);
-        rampedVelocity = RampSmoothTick(&sRamp, dtCycles);
+      /* Evaluate only in the ISR. Foreground prepares a replacement from
+       * the old reference's state at an exact future cycle timestamp. */
+      int64_t velocityCmdQ8 = ComputeCommandedVelocityQ8();
+      if (!sMotionValid) {
+        MotionQueueReset(&sMotionQueue, sPositionTargetAccum, nowCycles-dtCycles);
+        sMotionValid = 1;
       }
-      sLastCommandedVelocity = rampedVelocity;
-      referenceVelocityQ8 = (int64_t)rampedVelocity *
-          (positionTrajectoryActive ? sConfig.positionMoveFeedforwardQ8 : 256);
-      sPositionTargetAccum += rampedVelocity;
+      MotionQueueRequest(&sMotionQueue, (MotionRequest){
+        {CommandVelocityLimit()*1000.0, sConfig.rampAccelCountsPerTickPerSec*1000.0,
+         sConfig.velocityJerk*1000.0},
+        sPositionRequested ? sPositionCommand : velocityCmdQ8*(1000.0/256),
+        sPositionRequested, !hwEnableAsserted});
+      uint32_t motionStart = DWT->CYCCNT;
+      int motionOk = MotionQueueTick(&sMotionQueue, nowCycles, SYSCLK_HZ);
+      sMotionLastCycles = DWT->CYCCNT-motionStart;
+      if (sMotionLastCycles > sMotionEvalCyclesMax) sMotionEvalCyclesMax = sMotionLastCycles;
+      if (!motionOk || sMotionLastCycles >= SYSCLK_HZ/1000U) FaultTrajectoryError();
+      positionTrajectoryActive = sMotionQueue.active.positionMode;
+      referenceVelocityQ8 = MotionVelocityQ8(&sMotionQueue.active);
+      sLastCommandedVelocity = (int32_t)(referenceVelocityQ8/256);
+      referenceVelocityQ8 = referenceVelocityQ8 *
+          (positionTrajectoryActive ? sConfig.positionMoveFeedforwardQ8 : 256)/256;
+      sPositionTargetAccum = MotionPositionCounts(&sMotionQueue.active);
       positionTarget = sPositionTargetAccum;
       sLastCommandedPosition = positionTarget;
     }
@@ -941,6 +953,7 @@ void AppControlTick(void) {
     RlsTick(torqueCommand, velocityActual);
 #endif
   } else {
+    sMotionValid = 0;
     /* Disabled (and not learning): keep the position target accumulator
      * glued to actual position, so re-enabling doesn't yank the axis back
      * to a stale target accumulated while disabled. */
@@ -1083,6 +1096,10 @@ void AppControlTick(void) {
   /* Whole-ISR cycle count, same window TICK_ACTIVE_PIN brackets externally. */
   sLastTickCycles = DWT->CYCCNT - nowCycles;
   if (sLastTickCycles > sMaxTickCycles) sMaxTickCycles = sLastTickCycles;
+  if (sMotionValid && sLastTickCycles >= SYSCLK_HZ/1000U) {
+    FaultTrajectoryError();
+    sLastTorqueCommand = 0;
+  }
 
   HAL_GPIO_WritePin(TICK_ACTIVE_GPIO_PORT, TICK_ACTIVE_PIN, GPIO_PIN_RESET);
   WatchdogRefresh();   /* completed control work, including safe/faulted ticks */
@@ -1104,6 +1121,34 @@ int32_t AppGetLastHallSector(void) { return sLastHallSectorForTelemetry; }
 
 uint32_t AppGetLastTickCycles(void) { return sLastTickCycles; }
 uint32_t AppGetMaxTickCycles(void) { return sMaxTickCycles; }
+uint32_t AppGetMotionPlanCyclesMax(void) { return sMotionPlanCyclesMax; }
+uint32_t AppGetMotionEvalCyclesMax(void) { return sMotionEvalCyclesMax; }
+uint32_t AppGetMotionLastCycles(void) { return sMotionLastCycles; }
+uint32_t AppGetTickDtMin(void) { return sTickDtMin; }
+uint32_t AppGetTickDtMax(void) { return sTickDtMax; }
+uint32_t AppGetMotionLatePlans(void) { return sMotionQueue.latePlans; }
+
+/* 32 ms command latency buys foreground planning time without sacrificing
+ * state continuity. Missed publication deadlines retry from a new snapshot;
+ * superseded commands never install. No roots/search execute in the ISR. */
+static void MotionPlanPoll(void) {
+  MotionWork work;
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  int take = sEnabled && sMotionValid && !FaultIsLatched() &&
+      MotionQueueTake(&sMotionQueue, &work, SYSCLK_HZ/1000U*32U);
+  __set_PRIMASK(primask);
+  if (!take) return;
+  uint32_t start = DWT->CYCCNT;
+  (void)MotionQueuePrepare(&work, SYSCLK_HZ);
+  uint32_t cycles = DWT->CYCCNT-start;
+  primask = __get_PRIMASK();
+  __disable_irq();
+  if (cycles > sMotionPlanCyclesMax) sMotionPlanCyclesMax = cycles;
+  if (sEnabled && sMotionValid && !FaultIsLatched())
+    (void)MotionQueueCommit(&sMotionQueue, &work, DWT->CYCCNT);
+  __set_PRIMASK(primask);
+}
 
 /* Bounds of the .note.gnu.build-id output section, from ld/STM32*_FLASH.ld. */
 extern const uint8_t __build_id_start[], __build_id_end[];
@@ -1125,7 +1170,7 @@ int main(void) {
   SystemClock_Config();
   GpioInit();
 
-  /* Enable the DWT cycle counter -- used for Ramp.c's dtCycles integration. */
+  /* Enable the DWT counter for measured dt and planner timing. */
   CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;
   DWT->CYCCNT = 0;
   DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;
@@ -1144,10 +1189,8 @@ int main(void) {
   AdcInit();            /* Mode C's ADC input -- after GpioInit() above has already put
                             ANALOG_VELOCITY_ADC_PIN into analog mode */
   ControlInit(NULL);   /* gains already applied via ApplyConfigToModules() above */
-  RampInit(&sRamp);
-  RampSetAcceleration(&sRamp, sConfig.rampAccelCountsPerTickPerSec);
-  RampSetJerk(&sRamp, sConfig.velocityJerk);
-  PositionMoveInit(&sPositionMove);
+  MotionQueueReset(&sMotionQueue, 0, DWT->CYCCNT);
+  sMotionValid = 0;
   FaultInit();
   if (WatchdogWasReset()) {
     FaultLatchWatchdogReset();
@@ -1188,5 +1231,6 @@ int main(void) {
     ProtocolPoll();
     IndicatorPoll();
     MonitorPoll();
+    MotionPlanPoll();
   }
 }
