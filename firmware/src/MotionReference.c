@@ -25,6 +25,7 @@
 #include <string.h>
 #include "MotionProfile.h"
 #include "MotionDiagnostics.h"
+#include "MotionRange.h"
 #ifdef MOTION_DIAGNOSTICS
 MotionDiagnostics motionDiagnostics;
 #endif
@@ -116,8 +117,7 @@ void MotionPause(Motion *m, int paused) {
 /* Check interior position extrema too: endpoints alone miss a reversal
  * during cancellation of an inherited acceleration. */
 static int InRange(MotionSample s) {
-    return isfinite(s.p) && isfinite(s.v) && isfinite(s.a) &&
-           s.p >= INT32_MIN && s.p <= INT32_MAX;
+    return MotionSampleInRange(s);
 }
 static void CheckTime(Motion *m, MotionSample s, double j, double t, double duration) {
     if (t > 0 && t < duration && !InRange(Integrate(s, j, t))) m->error = 1;

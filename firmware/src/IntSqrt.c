@@ -18,8 +18,7 @@
  *
  * Checked on the host: IntSqrtNorm over all 3.2e9 inputs in [2^30, 2^32),
  * IntSqrt64 against a 128-bit reference on 8e7 inputs including every
- * r^2 - 1, r^2, r^2 + 1 pattern. The qemu instruction counts are in
- * tools/qemu_bench/.
+ * r^2 - 1, r^2, r^2 + 1 pattern.
  *
  * Further reading:
  *  - Integer square root, Newton's method form and its convergence:

@@ -30,8 +30,8 @@ python tools/run_l152_benchmark.py \
   --env motion_bench_l152 --out .cache/l152-bench/hardware \
   --runs 3 --amplifier-disabled
 
-QB_MOTION_BUILD=.cache/l152-bench/qemu \
-  tools/qemu_bench/motion/run.sh .cache/l152-bench/qemu.md
+python3 tools/motion_bench/run.py .cache/l152-bench/qemu.md \
+  --build .cache/l152-bench/qemu --compare-baseline
 python tools/l152_benchmark_report.py \
   --baseline .cache/l152-bench/hardware \
   --qemu .cache/l152-bench/qemu/motion.json \
@@ -46,7 +46,7 @@ directory. The runner archives it automatically in its output directory.
 QEMU defaults to one modeled flash wait state for this bench. It snapshots the
 sources and runs every execution through an in-process counter, avoiding huge
 text traces without sampling or memoizing repeated inputs. See
-`qemu_bench/motion/README.md` for dependencies and model limits. The comparison
+`motion_bench/README.md` for dependencies and model limits. The comparison
 report rejects mismatched cases/sample counts or either output digest.
 
 ## Interpret the hardware diagnostics

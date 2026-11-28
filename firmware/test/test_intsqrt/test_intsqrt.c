@@ -2,9 +2,7 @@
  * Native unit tests for the seeded-Newton integer square root (IntSqrt.c).
  * Exhaustive over the low 2^20 inputs, every perfect square neighbourhood
  * up to 2^32, and pseudo-random 64-bit inputs against a reference that
- * checks r^2 <= x < (r+1)^2 in 128-bit arithmetic. The full 2^32 sweep of
- * the normalized core lives in tools/qemu_bench/softmath/isqrt_check.c
- * (~40 s, too slow for every test run).
+ * checks r^2 <= x < (r+1)^2 in 128-bit arithmetic.
  * Run: pio test -e native -f test_intsqrt
  */
 #include <unity.h>
