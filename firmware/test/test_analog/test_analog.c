@@ -193,6 +193,42 @@ static void test_reversed_sign_follows_the_acted_on_code_not_the_raw_one(void) {
   TEST_ASSERT_EQUAL_INT32(-100, AnalogVelocityTick(105, 1));
 }
 
+static void test_q8_keeps_fractional_counts_per_tick(void) {
+  AnalogVelocitySetConfig(1, 0);
+  TEST_ASSERT_EQUAL_INT64(511, AnalogVelocityTickQ8(511, 0));
+  TEST_ASSERT_EQUAL_INT64(512, AnalogVelocityTickQ8(512, 0));
+  TEST_ASSERT_EQUAL_INT64(-513, AnalogVelocityTickQ8(513, 1));
+}
+
+static void test_q8_uses_raw_hysteresis_and_resets_on_entry(void) {
+  AnalogVelocitySetConfig(1, 64);
+  TEST_ASSERT_EQUAL_INT64(500, AnalogVelocityTickQ8(500, 0));
+  TEST_ASSERT_EQUAL_INT64(500, AnalogVelocityTickQ8(520, 0));
+  TEST_ASSERT_EQUAL_INT64(-500, AnalogVelocityTickQ8(520, 1));
+  AnalogVelocityReset();
+  TEST_ASSERT_EQUAL_INT64(520, AnalogVelocityTickQ8(520, 0));
+}
+
+static void test_q8_full_scale_product_uses_int64(void) {
+  AnalogVelocitySetConfig(INT32_MAX, 0);
+  int64_t expected = (int64_t)4095*INT32_MAX;
+  TEST_ASSERT_EQUAL_INT64(expected, AnalogVelocityTickQ8(4095, 0));
+  TEST_ASSERT_EQUAL_INT64(-expected, AnalogVelocityTickQ8(4095, 1));
+  AnalogVelocitySetConfig(INT32_MIN, 0);
+  expected = (int64_t)4095*INT32_MIN;
+  TEST_ASSERT_EQUAL_INT64(expected, AnalogVelocityTickQ8(4095, 0));
+  TEST_ASSERT_EQUAL_INT64(-expected, AnalogVelocityTickQ8(4095, 1));
+}
+
+static void test_integer_api_retains_its_rounding_convention(void) {
+  AnalogVelocitySetConfig(1, 0);
+  TEST_ASSERT_EQUAL_INT32(1, AnalogVelocityTick(511, 0));
+  TEST_ASSERT_EQUAL_INT32(-1, AnalogVelocityTick(511, 1));
+  AnalogVelocitySetConfig(-1, 0);
+  TEST_ASSERT_EQUAL_INT32(-2, AnalogVelocityTick(511, 0));
+  TEST_ASSERT_EQUAL_INT32(2, AnalogVelocityTick(511, 1));
+}
+
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_unity_scale_passes_raw_code_through);
@@ -205,6 +241,10 @@ int main(void) {
   RUN_TEST(test_hysteresis_disabled_at_zero_or_negative);
   RUN_TEST(test_reset_forces_immediate_reacquire);
   RUN_TEST(test_reversed_sign_follows_the_acted_on_code_not_the_raw_one);
+  RUN_TEST(test_q8_keeps_fractional_counts_per_tick);
+  RUN_TEST(test_q8_uses_raw_hysteresis_and_resets_on_entry);
+  RUN_TEST(test_q8_full_scale_product_uses_int64);
+  RUN_TEST(test_integer_api_retains_its_rounding_convention);
   return UNITY_END();
 }
 
