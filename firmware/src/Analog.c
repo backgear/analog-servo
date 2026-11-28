@@ -19,13 +19,24 @@ void AnalogVelocityReset(void) {
   sHaveLast = 0;
 }
 
-int32_t AnalogVelocityTick(int32_t rawAdcCode, int reversed) {
+static int64_t MagnitudeQ8(int32_t rawAdcCode) {
   if (!sHaveLast || sHysteresisCounts <= 0 ||
       Abs32(rawAdcCode - sLastActedOnRaw) >= sHysteresisCounts) {
     sLastActedOnRaw = rawAdcCode;
     sHaveLast = 1;
   }
 
-  int32_t magnitude = (int32_t)(((int64_t)sLastActedOnRaw * (int64_t)sScaleQ8) >> 8);
+  return (int64_t)sLastActedOnRaw * sScaleQ8;
+}
+
+int64_t AnalogVelocityTickQ8(int32_t rawAdcCode, int reversed) {
+  int64_t magnitude = MagnitudeQ8(rawAdcCode);
+  return reversed ? -magnitude : magnitude;
+}
+
+int32_t AnalogVelocityTick(int32_t rawAdcCode, int reversed) {
+  /* Retain this integer API's existing rounding/sign convention. The motion
+   * path uses Q8 directly so a fractional command is not lost here. */
+  int32_t magnitude = (int32_t)(MagnitudeQ8(rawAdcCode) >> 8);
   return reversed ? -magnitude : magnitude;
 }
