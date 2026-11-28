@@ -34,6 +34,9 @@ volatile uint32_t motionProfileCycles[7];
 #ifndef MOTION_POSITION_TOLERANCE
 #define MOTION_POSITION_TOLERANCE 1e-6
 #endif
+#ifndef MOTION_CENTERED_TOLERANCE
+#define MOTION_CENTERED_TOLERANCE 1
+#endif
 #if MOTION_FIXED_PEAK
 #include "MotionFixedPeak.h"
 #ifndef MOTION_FIXED_COUNTER
@@ -239,7 +242,7 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
      * slope in peak near stopping distance; in x it has a finite slope.
      * This also saves one square root per iteration in triangular ramps. */
     double lo = 0, hi = sqrt(limit-initial), x = hi/2;
-    double peak = initial, residual = INFINITY;
+    double peak = initial, residual = INFINITY, progressResidual = INFINITY;
     for (int i = 0; i < 64; ++i) {
         MD_COUNT(iterations);
         double dv = x*x;
@@ -270,14 +273,20 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         residual = distance-d;
         if (residual <= 0 && -residual <= tolerance) return peak;
         residual = distance-desired;
+        if (i%4 == 0) progressResidual = fabs(residual);
         if (residual > 0) hi = x;
         else lo = x;
         double slope = x*(t1+t2) + ((initial+peak)*dt1+peak*dt2)/2;
         double next = x-residual/slope;
-        if (!isfinite(next) || next <= lo || next >= hi || i%4 == 3) {
+        /* Keep shrinking the bracket when Newton stalls, but do not throw
+         * away a converging step merely because four iterations elapsed.
+         * Forced midpoints can otherwise move us away from an almost-solved
+         * root and require several bisections just to recover that progress. */
+        int forceMidpoint = i%4 == 3 && fabs(residual) > progressResidual/2;
+        if (!isfinite(next) || next <= lo || next >= hi || forceMidpoint) {
             MD_COUNT(fallbacks);
 #ifdef MOTION_DIAGNOSTICS
-            if (i%4 == 3) MD_COUNT(forcedMidpoints);
+            if (forceMidpoint) MD_COUNT(forcedMidpoints);
 #endif
             next = (lo+hi)/2;
         }
