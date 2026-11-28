@@ -45,9 +45,11 @@ serially. The bound is by case count, not bytes: four large cases can still
 need several gigabytes. Completed traces are retained, so total disk use grows
 throughout the run even when the backlog is bounded.
 
-Each run snapshots the external harness before starting workers. Upstream
-ittybench edits take effect on the next run without mixing model versions in
-an active run. A replay failure prevents publication of the completion
+Each run snapshots the external harness before starting workers, including
+`rust/count_rust` sources when present. The snapshot preserves the upstream
+layout and hashes the Rust sources alongside the harness; Cargo builds a
+private helper rather than copying upstream build output. Upstream ittybench
+edits take effect on the next run without mixing model versions in an active run. A replay failure prevents publication of the completion
 manifest; already-running replays finish before the runner exits.
 
 Only `MotionPrepare` is timed. Setup and finite/continuity/jerk audits remain

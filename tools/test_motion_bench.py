@@ -97,6 +97,36 @@ class MotionBenchTests(unittest.TestCase):
 
 
 class ReplayTests(unittest.TestCase):
+    def test_snapshot_includes_rust_sources_and_hashes_but_not_build_output(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            upstream = tmp / 'upstream/harness'
+            upstream.mkdir(parents=True)
+            (upstream / 'count.py').write_text('# fixture\n')
+            crate = upstream.parent / 'rust/count_rust'
+            (crate / 'src').mkdir(parents=True)
+            (crate / 'target').mkdir()
+            for name in ('Cargo.toml', 'Cargo.lock', 'src/main.rs', 'target/count_rust'):
+                (crate / name).write_text(name)
+            destination = tmp / 'snapshot/harness'
+            hashes = runner.snapshot_harness(upstream, destination)
+            self.assertEqual(hashes, runner.harness_hashes(destination))
+            self.assertIn('rust/count_rust/src/main.rs', hashes)
+            self.assertNotIn('rust/count_rust/target/count_rust', hashes)
+            self.assertFalse((destination.parent / 'rust/count_rust/target').exists())
+            (destination.parent / 'rust/count_rust/src/main.rs').write_text('changed')
+            self.assertNotEqual(hashes, runner.harness_hashes(destination))
+
+    def test_snapshot_accepts_python_only_harness(self):
+        with tempfile.TemporaryDirectory() as directory:
+            tmp = Path(directory)
+            upstream = tmp / 'upstream/harness'
+            upstream.mkdir(parents=True)
+            (upstream / 'count.py').write_text('# fixture\n')
+            destination = tmp / 'snapshot/harness'
+            hashes = runner.snapshot_harness(upstream, destination)
+            self.assertEqual(set(hashes), {'count.py'})
+
     def test_parallel_replays_and_backpressure(self):
         started = [threading.Event(), threading.Event()]
         release = threading.Event()
