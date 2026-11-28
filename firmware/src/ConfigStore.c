@@ -21,17 +21,9 @@ extern const uint8_t __config_flash_start;
 #endif
 #define CONFIG_FLASH_MAGIC     0x54525153U   /* "TRQS" */
 
-/* Record layout version. Starts at 1 (never 0 or 0xFF -- those collide with
- * zeroed/erased flash). No migration: an old-version record is rejected and
- * defaults apply -- see AGENTS.md. Bump this on any field-layout change.
- * Two INDEPENDENT bumps to 2 happened in parallel and collided here: `main`
- * bumped 1->2 for zeroTrimCounts->zeroTrim's unit change (raw DAC/PWM codes
- * -> torque units), this branch separately bumped 1->2 for the new
- * outputTopology/commutation* fields below -- same number, different
- * layouts. Rebasing onto `main` combines both sets of fields into one
- * struct that matches NEITHER parent's v2 record, so this is now 3, not 2
- * -- any v1 OR either parent's v2 record is simply rejected here, same
- * "no migration" convention. */
+/* Reject old layouts and use defaults; no migration (see AGENTS.md).
+ * Bump on any field-layout change. Version 4 adds the device name while
+ * retaining commutation fields; starts at 1 to avoid zeroed/erased flash. */
 #define CONFIG_FLASH_VERSION   4U
 
 /* Fixed, padded record size -- a new field consumes reserved padding in
