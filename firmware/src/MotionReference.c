@@ -5,11 +5,23 @@
 #include <float.h>
 #include <limits.h>
 #include <math.h>
+#ifndef MOTION_LIBM_ROOTS
+#include "MotionRoots.h"
+#define sqrt MotionSqrt
+#define cbrt MotionCbrt
+#endif
 
-/* Experiment controls: 0 = original search, 1 = rest fast path only,
- * 2 = rest fast path plus safeguarded moving-start Newton search. */
+/* g2 influenced the planner architecture and the choice of Newton over
+ * pure bisection. This solver keeps its own brackets and fallback steps.
+ * 0 = original search, 1 = rest fast path only, 2 = safeguarded Newton. */
 #ifndef MOTION_SOLVER
 #define MOTION_SOLVER 2
+#endif
+#ifndef MOTION_FAST_COPY
+#define MOTION_FAST_COPY 1
+#endif
+#ifndef MOTION_FAST_EXTREMA
+#define MOTION_FAST_EXTREMA 1
 #endif
 #include <string.h>
 #include "MotionProfile.h"
@@ -240,8 +252,13 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
             dt1 = 2*x*recipA;
         }
         if (peak <= threshold) {
-            t2 = sqrt(peak)*triangularSlope;
-            dt2 = x*t2/peak;
+#ifdef MOTION_LIBM_ROOTS
+            double inverseRoot = 1/sqrt(peak);
+#else
+            double inverseRoot = MotionReciprocalSqrt(peak);
+#endif
+            t2 = peak*inverseRoot*triangularSlope;
+            dt2 = x*triangularSlope*inverseRoot;
         } else {
             t2 = peak*recipA+ramp;
             dt2 = 2*x*recipA;
@@ -312,7 +329,8 @@ static void PositionLeg(Motion *m) {
 #endif
         }
 #if MOTION_SOLVER > 1
-        /* Spend an undershoot as a short cruise, not a position jump. A
+        /* g2's shortfall idea: spend an undershoot as a short coast/cruise,
+         * not a position jump. A
          * relaxed root tolerance must not break the jerk-limited trajectory. */
         double residualDistance = d-LegDistance(m, initial, peak);
         if (residualDistance > 0) cruise = residualDistance/peak;
