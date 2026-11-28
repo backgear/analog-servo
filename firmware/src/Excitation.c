@@ -1,4 +1,6 @@
 #include "Excitation.h"
+
+#ifdef ANALOG_SERVO_HAS_EXCITATION
 #include <stdint.h>
 
 static volatile int sActive;
@@ -81,3 +83,4 @@ int32_t ExcitationTick(int32_t position, int32_t velocity, int interlock) {
   sElapsed++;
   return sLast;
 }
+#endif /* ANALOG_SERVO_HAS_EXCITATION */
