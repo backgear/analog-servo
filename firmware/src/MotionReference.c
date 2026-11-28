@@ -178,8 +178,15 @@ static void ChangeVelocity(Motion *m, double target) {
     if (j == 0) {
         Append(m, fabs(dv)/a, 0, sign*a);
     } else {
-        double tj = fmin(a/j, sqrt(fabs(dv)/j));
-        double ta = fmax(0, fabs(dv)/(j*tj) - tj);
+        double ramp = a/j, magnitude = fabs(dv);
+        double tj, ta;
+        if (magnitude <= a*ramp) {
+            tj = sqrt(magnitude/j);
+            ta = 0; /* A triangular ramp has no constant-acceleration phase. */
+        } else {
+            tj = ramp;
+            ta = fmax(0, magnitude/a-ramp);
+        }
         Append(m, tj, sign*j, 0);
         Append(m, ta, 0, sign*j*tj);
         Append(m, tj, -sign*j, sign*j*tj);
@@ -192,8 +199,12 @@ static double TransitionTime(const Motion *m, double dv) {
     double a = m->limits.acceleration, j = m->limits.jerk;
     if (dv <= 0) return 0;
     if (j == 0) return dv/a;
-    double tj = fmin(a/j, sqrt(dv/j));
-    return tj + dv/(j*tj);
+    double ramp = a/j;
+    /* In the triangular case dv = j*tj*tj, so dv/(j*tj) = tj.
+     * Once acceleration is capped, total time is dv/a + a/j. Avoid
+     * both the unnecessary square root and the general double division. */
+    if (dv <= a*ramp) return 2*sqrt(dv/j);
+    return dv/a+ramp;
 }
 static double LegDistance(const Motion *m, double initial, double peak) {
     return (initial+peak)*TransitionTime(m, peak-initial)/2 +

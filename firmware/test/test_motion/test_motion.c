@@ -434,8 +434,25 @@ static void test_rest_profile_boundaries(void) {
         }
     }
 }
+static void test_velocity_transition_shape_boundary(void) {
+    const MotionLimits cases[] = {{4000,20000,200000}, {10000,3000,70000}, {10,1,1}};
+    for (unsigned l = 0; l < sizeof(cases)/sizeof(*cases); ++l) {
+        double boundary = cases[l].acceleration*(cases[l].acceleration/cases[l].jerk);
+        double speeds[] = {nextafter(boundary, 0), boundary, nextafter(boundary, INFINITY),
+                           boundary*(1-1e-9), boundary*(1+1e-9)};
+        for (unsigned i = 0; i < sizeof(speeds)/sizeof(*speeds); ++i) {
+            for (int sign = -1; sign <= 1; sign += 2) {
+                MotionInit(&m, 0, 0, 0);
+                TEST_ASSERT_TRUE(MotionSetLimits(&m, cases[l]));
+                TEST_ASSERT_TRUE(MotionVelocity(&m, sign*speeds[i]));
+                ComparePlan(m);
+            }
+        }
+    }
+}
 int main(void) {
     UNITY_BEGIN();
+    RUN_TEST(test_velocity_transition_shape_boundary);
     RUN_TEST(test_differential_random_moving_states);
     RUN_TEST(test_benchmark_inputs_match_oracle);
     RUN_TEST(test_rest_profile_boundaries);
