@@ -12,8 +12,14 @@ typedef struct {
     double target;
     int position, paused;
 } MotionRequest;
+/* Two Motion slots. slot[activeSlot] is the reference the ISR evaluates;
+ * the other slot is where Commit puts a prepared plan. Installing it is
+ * an index flip, not a ~680-byte struct copy inside the ISR.
+ * Invariant: outside Commit (interrupts locked), nobody writes the
+ * inactive slot, and the ISR reads it only while ready is set. */
 typedef struct {
-    Motion active, prepared;
+    Motion slot[2];
+    int activeSlot;
     MotionRequest wanted;
     uint32_t generation, activeGeneration, preparedGeneration;
     uint32_t cycle, switchCycle, latePlans;
@@ -25,6 +31,10 @@ typedef struct {
     uint32_t generation, switchCycle, leadCycles;
     int ok;
 } MotionWork;
+
+/* The reference the ISR is evaluating. Valid until the next Tick or
+ * Reset may flip slots: read it in the same ISR pass, never keep it. */
+static inline Motion *MotionQueueActive(MotionQueue *q) { return &q->slot[q->activeSlot]; }
 
 /* ISR/locked operations. Reset invalidates outstanding work. */
 void MotionQueueReset(MotionQueue *q, double position, uint32_t cycle);

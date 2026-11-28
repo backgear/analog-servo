@@ -7,6 +7,7 @@
 #include "Ramp.h"
 #include "Control.h"
 #include "main.h"
+#include "AppMotionStubs.h"
 #include "Encoder.h"
 #include "Output.h"
 #include "usart.h"

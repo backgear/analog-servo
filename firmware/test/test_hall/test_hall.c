@@ -6,6 +6,7 @@
 #include <unity.h>
 #include "Hall.h"
 #include "main.h"
+#include "AppMotionStubs.h"
 #include "Encoder.h"
 #include "usart.h"
 #include "usbd_cdc_composite_if.h"

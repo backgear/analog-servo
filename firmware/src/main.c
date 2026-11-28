@@ -880,12 +880,10 @@ void AppControlTick(void) {
   } else if (rawExcitation) {
     /* No position or velocity feedback during direct torque identification.
      * Track actual position so normal hold never returns to the old target.
-     * Clear integrator/ramp state before re-entry, including a host stop. */
+     * Clear integrator/reference state before re-entry, including a host stop. */
     ControlSetTorqueScale(CONTROL_TORQUE_SCALE_FULL_Q8);
     ControlReset();
-    RampInit(&sRamp);
-    RampSetAcceleration(&sRamp, sConfig.rampAccelCountsPerTickPerSec);
-    RampSetJerk(&sRamp, sConfig.velocityJerk);
+    sMotionValid = 0;
     sPositionTargetAccum = EncoderGetPositionCounts();
     sLastCommandedPosition = sPositionTargetAccum;
     sLastCommandedVelocity = 0;
@@ -924,12 +922,13 @@ void AppControlTick(void) {
       sMotionLastCycles = DWT->CYCCNT-motionStart;
       if (sMotionLastCycles > sMotionEvalCyclesMax) sMotionEvalCyclesMax = sMotionLastCycles;
       if (!motionOk || sMotionLastCycles >= SYSCLK_HZ/1000U) FaultTrajectoryError();
-      positionTrajectoryActive = sMotionQueue.active.positionMode;
-      referenceVelocityQ8 = MotionVelocityQ8(&sMotionQueue.active);
+      const Motion *active = MotionQueueActive(&sMotionQueue);
+      positionTrajectoryActive = active->positionMode;
+      referenceVelocityQ8 = MotionVelocityQ8(active);
       sLastCommandedVelocity = (int32_t)(referenceVelocityQ8/256);
       referenceVelocityQ8 = referenceVelocityQ8 *
           (positionTrajectoryActive ? sConfig.positionMoveFeedforwardQ8 : 256)/256;
-      sPositionTargetAccum = MotionPositionCounts(&sMotionQueue.active);
+      sPositionTargetAccum = MotionPositionCounts(active);
       positionTarget = sPositionTargetAccum;
       sLastCommandedPosition = positionTarget;
     }
@@ -967,7 +966,7 @@ void AppControlTick(void) {
       sEnabled && hwEnableAsserted && !FaultIsLatched() &&
       !sLearningActive && !AppAutotuneBusy() && !SignalIsActive() &&
       sMode == SERVO_MODE_VELOCITY && sCommandedVelocity == ExcitationExpectedVelocity() &&
-      !PositionMoveIsActive(&sPositionMove));
+      !sPositionRequested);
   if (ExcitationSample()) {
     int sign = sConfig.polarityLearned ? sConfig.polaritySign : 1;
     int64_t total = (int64_t)torqueCommand * sign + injected;
@@ -1128,15 +1127,19 @@ uint32_t AppGetTickDtMin(void) { return sTickDtMin; }
 uint32_t AppGetTickDtMax(void) { return sTickDtMax; }
 uint32_t AppGetMotionLatePlans(void) { return sMotionQueue.latePlans; }
 
-/* 32 ms command latency buys foreground planning time without sacrificing
- * state continuity. Missed publication deadlines retry from a new snapshot;
- * superseded commands never install. No roots/search execute in the ISR. */
+/* A 10 ms handoff lead gives foreground preparation time while preserving
+ * p/v/a at adoption. This is command latency, not a measured WCET bound.
+ * Late work retries from a fresh snapshot; superseded work never installs.
+ * No root solving or trajectory search executes in the 1 kHz ISR. */
+#ifndef MOTION_HANDOFF_LEAD_MS
+#define MOTION_HANDOFF_LEAD_MS 10U
+#endif
 static void MotionPlanPoll(void) {
   MotionWork work;
   uint32_t primask = __get_PRIMASK();
   __disable_irq();
   int take = sEnabled && sMotionValid && !FaultIsLatched() &&
-      MotionQueueTake(&sMotionQueue, &work, SYSCLK_HZ/1000U*32U);
+      MotionQueueTake(&sMotionQueue, &work, SYSCLK_HZ/1000U*MOTION_HANDOFF_LEAD_MS);
   __set_PRIMASK(primask);
   if (!take) return;
   uint32_t start = DWT->CYCCNT;
