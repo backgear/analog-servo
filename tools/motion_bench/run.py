@@ -29,9 +29,34 @@ def sha(path):
     return digest.hexdigest()
 
 
+def rust_sources(harness):
+    crate = harness.parent / 'rust/count_rust'
+    if not (crate / 'Cargo.toml').is_file():
+        return []
+    return [crate / 'Cargo.toml', crate / 'Cargo.lock'] + sorted(
+        p for p in (crate / 'src').rglob('*') if p.is_file())
+
+
 def harness_hashes(harness):
-    return {p.name: sha(p) for p in harness.iterdir()
-            if p.is_file() and p.suffix in ('.py', '.c', '.sh', '.ld')}
+    hashes = {p.name: sha(p) for p in harness.iterdir()
+              if p.is_file() and p.suffix in ('.py', '.c', '.sh', '.ld')}
+    hashes.update({str(p.relative_to(harness.parent)): sha(p) for p in rust_sources(harness)})
+    return hashes
+
+
+def snapshot_harness(upstream, destination):
+    before = harness_hashes(upstream)
+    shutil.copytree(upstream, destination, ignore=shutil.ignore_patterns('__pycache__'))
+    # Keep the upstream layout so count.py can find its native replay helper.
+    # Copy source only: Cargo builds it locally; target/ is not run provenance.
+    for source in rust_sources(upstream):
+        target = destination.parent / source.relative_to(upstream.parent)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+    copied = harness_hashes(destination)
+    if before != copied or before != harness_hashes(upstream):
+        raise ValueError('ittybench changed while snapshotting; retry the run')
+    return copied
 
 
 def workload(header):
@@ -151,11 +176,7 @@ def run(args):
     # This is run provenance, not a maintained local harness fork. Copy before
     # spawning workers so concurrent upstream edits cannot mix model versions.
     harness = build / 'source/ittybench/harness'
-    before = harness_hashes(upstream_harness)
-    shutil.copytree(upstream_harness, harness, ignore=shutil.ignore_patterns('__pycache__'))
-    harness_sources = harness_hashes(harness)
-    if before != harness_sources or before != harness_hashes(upstream_harness):
-        raise ValueError('ittybench changed while snapshotting; retry the run')
+    harness_sources = snapshot_harness(upstream_harness, harness)
     print(f'Run directory: {build}', flush=True)
     snap = build / 'source/firmware'
     for name in SOURCES:
