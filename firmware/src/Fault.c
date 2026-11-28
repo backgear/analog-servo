@@ -58,6 +58,8 @@ static void FaultLatch(FaultReason reason) {
   OutputForceSafe();
 }
 
+void FaultLatchWatchdogReset(void) { FaultLatch(FAULT_WATCHDOG_RESET); }
+
 void FaultInit(void) {
   sLatched = 0;
   sReason = FAULT_NONE;

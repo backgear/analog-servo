@@ -105,6 +105,11 @@ experiments remain separate from this board-support change. Mode A
 step/dir and Mode C analog-input operation on F103 are not yet
 bench-validated.
 
+The F103 also enables a 20 ms nominal independent watchdog. A watchdog
+reset boots into a latched fault with motion disabled and communications
+available. This recovery path is **not yet bench-validated**; see
+[watchdog operation and reset-safe wiring](firmware/WATCHDOG.md) before use.
+
 The F103 outputs positive/negative torque PWM on PA6/PA7. Hardware enable
 is PB12; the UART console uses USART1 on PA9/PA10. Use an external ST-LINK
 to flash it. The flash-config page starts at `0x0800FC00` on the documented

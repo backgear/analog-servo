@@ -742,7 +742,7 @@ static void cmdStatus(int argc, char **argv) {
   respKV("fault.reason", FaultReasonName(FaultGetReason()));
 }
 
-static void cmdEnable(int argc, char **argv)  { (void)argc; (void)argv; AppSetEnabled(1); respKV("axis.enabled", "1"); }
+static void cmdEnable(int argc, char **argv)  { (void)argc; (void)argv; AppSetEnabled(1); respKV("axis.enabled", AppGetEnabled() ? "1" : "0"); }
 static void cmdDisable(int argc, char **argv) { (void)argc; (void)argv; AppSetEnabled(0); respKV("axis.enabled", "0"); }
 
 static void cmdFault(int argc, char **argv) {

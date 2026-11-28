@@ -33,6 +33,11 @@ class MonitorFrameTests(unittest.TestCase):
         self.assertTrue(decoded['hw_enable'])
         self.assertFalse(decoded['fault_latched'])
 
+    def test_watchdog_reset_reason(self):
+        decoded = decode_frame(frame(status=0x08, reason=6))
+        self.assertTrue(decoded['fault_latched'])
+        self.assertEqual(decoded['fault_reason'], 'watchdog_reset')
+
     def test_reject_invalid_frames(self):
         corrupt = bytearray(frame())
         corrupt[6] ^= 1

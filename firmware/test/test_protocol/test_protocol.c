@@ -695,7 +695,7 @@ static void test_monitor_schema_json_describes_the_real_frame(void) {
    * read FAULT_REASON_NAMES_JSON, so this also guards against the two
    * drifting apart (see Fault.h). */
   TEST_ASSERT_NOT_NULL(strstr(json, "\"fault_reasons\":[\"none\",\"polarity\",\"zero_encoder\","
-                                      "\"endstop\",\"following_error\",\"sustained_current\"]"));
+                                      "\"endstop\",\"following_error\",\"sustained_current\",\"watchdog_reset\"]"));
   TEST_ASSERT_NOT_NULL(strstr(json, "\"rx_commands\""));
   TEST_ASSERT_EQUAL_CHAR('\n', json[strlen(json) - 1]);   /* single trailing newline, no CRLF */
 }

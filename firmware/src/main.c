@@ -11,6 +11,7 @@
  */
 #include "main.h"
 #include "BuildId.h"
+#include "Watchdog.h"
 #include "gpio.h"
 #include "tim.h"
 #include "Encoder.h"
@@ -275,6 +276,8 @@ int  AppGetEnabled(void) { return sEnabled; }
 void AppSetEnabled(int enabled) {
   uint32_t primask = __get_PRIMASK();
   __disable_irq();
+  /* Clearing the watchdog latch must not execute a queued enable. */
+  if (enabled && FaultGetReason() == FAULT_WATCHDOG_RESET) enabled = 0;
   sEnabled = enabled ? 1 : 0;
   sConfig.enabled = (uint8_t)sEnabled;   /* live-only -- `config save` persists it */
   if (sEnabled) {
@@ -1082,6 +1085,7 @@ void AppControlTick(void) {
   if (sLastTickCycles > sMaxTickCycles) sMaxTickCycles = sLastTickCycles;
 
   HAL_GPIO_WritePin(TICK_ACTIVE_GPIO_PORT, TICK_ACTIVE_PIN, GPIO_PIN_RESET);
+  WatchdogRefresh();   /* completed control work, including safe/faulted ticks */
 }
 
 void AppGetControlSample(AppControlSample *out) {
@@ -1116,6 +1120,7 @@ int32_t AppGetLastTickLoadPct(void) {
 }
 
 int main(void) {
+  WatchdogCaptureReset();
   HAL_Init();
   SystemClock_Config();
   GpioInit();
@@ -1144,6 +1149,10 @@ int main(void) {
   RampSetJerk(&sRamp, sConfig.velocityJerk);
   PositionMoveInit(&sPositionMove);
   FaultInit();
+  if (WatchdogWasReset()) {
+    FaultLatchWatchdogReset();
+    sConfig.enabled = 0;   /* override persisted headless enable after a stall */
+  }
   SignalInit();
 #ifdef ANALOG_SERVO_HAS_AUTOTUNE
   AutotuneInit();
@@ -1171,6 +1180,7 @@ int main(void) {
    * EncoderGetPositionCounts() and EncoderInit() hasn't run that early. */
   if (sConfig.enabled) AppSetEnabled(1);
 
+  WatchdogStart();
   ControlTickTimerInit();  /* starts the 1kHz control tick -- do this last, once
                                every other module is ready to be driven by it */
 

@@ -19,6 +19,7 @@
  * and relies on both channels' own commanded-zero.
  */
 #include "Output.h"
+#include "Watchdog.h"
 #include "main.h"
 #include "gpio.h"
 #include "tim.h"
@@ -148,6 +149,10 @@ void OutputInit(void) {
 }
 
 void OutputSetTorqueCommand(int32_t torqueCommandQ) {
+  if (WatchdogFlashActive()) {
+    OutputForceSafe();
+    return;
+  }
   ZeroClampWrite(0);   /* normal operation -- release the hardware clamp */
   torqueCommandQ += sZeroTrim;
   if (torqueCommandQ > TORQUE_FULL_SCALE) torqueCommandQ = TORQUE_FULL_SCALE;

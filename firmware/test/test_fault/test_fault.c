@@ -126,6 +126,28 @@ void setUp(void) {
 }
 void tearDown(void) {}
 
+static void test_watchdog_reset_latches_until_explicit_clear(void) {
+  FaultLatchWatchdogReset();
+  TEST_ASSERT_TRUE(FaultIsLatched());
+  TEST_ASSERT_EQUAL_INT(FAULT_WATCHDOG_RESET, FaultGetReason());
+  TEST_ASSERT_EQUAL_INT(1, sForceSafeCalls);
+  for (int i = 0; i < 100; i++) FaultTick(0, 0, 0, 0);
+  TEST_ASSERT_TRUE(FaultIsLatched());
+  FaultEndstopIsr();
+  TEST_ASSERT_EQUAL_INT(FAULT_WATCHDOG_RESET, FaultGetReason());
+  TEST_ASSERT_EQUAL_INT(1, sForceSafeCalls);
+  FaultClear();
+  TEST_ASSERT_FALSE(FaultIsLatched());
+  TEST_ASSERT_EQUAL_INT(FAULT_NONE, FaultGetReason());
+}
+
+static void test_watchdog_reset_preserves_first_fault(void) {
+  FaultEndstopIsr();
+  FaultLatchWatchdogReset();
+  TEST_ASSERT_EQUAL_INT(FAULT_ENDSTOP, FaultGetReason());
+  TEST_ASSERT_EQUAL_INT(1, sForceSafeCalls);
+}
+
 /* ---- polarity mismatch ----------------------------------------------------- */
 static void test_polarity_single_blip_does_not_latch(void) {
   FaultTick(10000, -5, 0, 0);   /* one sample cannot establish acceleration */
@@ -388,6 +410,8 @@ int main(void) {
   RUN_TEST(test_quantization_and_constant_velocity_are_inconclusive);
   RUN_TEST(test_reversals_and_low_torque_reset_evidence);
   RUN_TEST(test_clear_discards_acceleration_history);
+  RUN_TEST(test_watchdog_reset_latches_until_explicit_clear);
+  RUN_TEST(test_watchdog_reset_preserves_first_fault);
   RUN_TEST(test_polarity_single_blip_does_not_latch);
   RUN_TEST(test_polarity_sustained_mismatch_latches);
   RUN_TEST(test_polarity_gated_below_threshold);

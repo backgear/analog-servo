@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "ConfigStore.h"
+#include "Watchdog.h"
 #include "main.h"
 #include "Output.h"   /* TORQUE_FULL_SCALE for the default clamp values */
 
@@ -174,6 +175,7 @@ int ConfigStoreSave(const ConfigData *cfg) {
   rec.crc = RecordCrc(&rec);
 
   int ok = 1;
+  WatchdogBeginFlash();
   HAL_FLASH_Unlock();
 
   FLASH_EraseInitTypeDef erase = {0};
@@ -196,6 +198,7 @@ int ConfigStoreSave(const ConfigData *cfg) {
   }
 
   HAL_FLASH_Lock();
+  WatchdogEndFlash();
   return ok ? 0 : -1;
 }
 
@@ -244,6 +247,7 @@ int ConfigStoreLoad(ConfigData *out) {
 }
 
 void ConfigStoreErase(void) {
+  WatchdogBeginFlash();
   HAL_FLASH_Unlock();
   FLASH_EraseInitTypeDef erase = {0};
   erase.TypeErase   = FLASH_TYPEERASE_PAGES;
@@ -252,4 +256,5 @@ void ConfigStoreErase(void) {
   uint32_t pageError = 0U;
   HAL_FLASHEx_Erase(&erase, &pageError);
   HAL_FLASH_Lock();
+  WatchdogEndFlash();
 }
