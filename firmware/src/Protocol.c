@@ -538,7 +538,7 @@ static int setRlsAggressiveness(const char *v) {
 #define TOPOLOGY_CHOICES "\"analog_torque\""
 #endif
 
-static void getDeviceName(char *b, size_t n) { snprintf(b, n, "%s", AppGetConfig()->deviceName); }
+static void getDeviceName(char *b, size_t n) { TinyFormat(b, n, "%s", AppGetConfig()->deviceName); }
 static int setDeviceName(const char *value) { return AppSetDeviceName(value); }
 
 static const var_entry_t kVars[] = {
