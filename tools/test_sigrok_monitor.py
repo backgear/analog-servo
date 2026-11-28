@@ -32,6 +32,18 @@ class SigrokMonitorTests(unittest.TestCase):
         self.assertEqual(fields['position'], -42)
         self.assertEqual(fields['velocity_integral_q16'], -123 * 65536)
 
+    def test_protocol_decoder_preserves_watchdog_and_trajectory_ids(self):
+        with patch.dict(sys.modules, sigrokdecode=types.SimpleNamespace(Decoder=object)):
+            pd = load('monitor_pd_faults', ROOT / 'sigrok-decoder-monitor/analog_servo_monitor/pd.py')
+        decoder = pd.Decoder()
+        annotations = []
+        decoder.putf = lambda *args: annotations.append(args)
+        for reason, name in ((6, 'watchdog_reset'), (7, 'trajectory')):
+            annotations.clear()
+            window = [(i, i+1, value) for i, value in enumerate(frame(status=0x08, reason=reason))]
+            self.assertTrue(decoder.try_emit_frame(window))
+            self.assertTrue(any(a[-1] == 'fault_reason=' + name for a in annotations))
+
     def test_protocol_decoder_offsets_and_invalid_mode(self):
         stub = types.SimpleNamespace(Decoder=object)
         with patch.dict(sys.modules, sigrokdecode=stub):

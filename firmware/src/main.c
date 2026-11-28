@@ -1127,7 +1127,7 @@ uint32_t AppGetTickDtMin(void) { return sTickDtMin; }
 uint32_t AppGetTickDtMax(void) { return sTickDtMax; }
 uint32_t AppGetMotionLatePlans(void) { return sMotionQueue.latePlans; }
 
-/* A 10 ms handoff lead gives foreground preparation time while preserving
+/* The default 10 ms handoff lead gives foreground preparation time, preserving
  * p/v/a at adoption. This is command latency, not a measured WCET bound.
  * Late work retries from a fresh snapshot; superseded work never installs.
  * No root solving or trajectory search executes in the 1 kHz ISR. */
@@ -1220,7 +1220,7 @@ int main(void) {
    * (ConfigStoreLoad() above, NOT the runtime `config load` command) arms
    * the servo with no CLI interaction at all. It won't actually move
    * anything yet -- the hardware ENABLE pin (read fresh every control
-   * tick) still gates the ramp/target. See docs/bringup.md. Done here
+   * tick) still gates the reference/target. See docs/bringup.md. Done here
    * (everything else initialized, ISR not running yet) rather than right
    * after ConfigStoreLoad() above, since AppSetEnabled() reads
    * EncoderGetPositionCounts() and EncoderInit() hasn't run that early. */

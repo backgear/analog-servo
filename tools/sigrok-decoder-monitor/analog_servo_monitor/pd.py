@@ -34,7 +34,7 @@ FRAME_LEN = 44   # was 40 before commutationOffsetDeg (int32) was added, 36
 SYNC_BYTE = 0xAA
 
 MODE_NAMES = ('stepdir', 'host', 'analog')  # status bits0-1, 2 bits
-FAULT_REASON_NAMES = ('none', 'polarity', 'zero_encoder', 'endstop', 'following_error', 'sustained_current', 'watchdog_reset')
+FAULT_REASON_NAMES = ('none', 'polarity', 'zero_encoder', 'endstop', 'following_error', 'sustained_current', 'watchdog_reset', 'trajectory')
 # Config-tier values (gains, etc.) are deliberately NOT in the frame -- it's
 # real-time state only, see docs/monitor-protocol.md's "Frame" section. Query
 # config via the text CLI instead.
