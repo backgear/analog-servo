@@ -17,6 +17,7 @@ typedef enum {
   FAULT_ENDSTOP,           /* endstop switch tripped */
   FAULT_FOLLOWING_ERROR,   /* following error escalated to a hard fault (config-gated, see below) */
   FAULT_SUSTAINED_CURRENT, /* |torqueCommand| pegged high for too long -- see below, on by default */
+  FAULT_WATCHDOG_RESET,   /* IWDG recovered a stalled control tick; explicit recovery */
   FAULT_COUNT
 } FaultReason;
 
@@ -26,9 +27,11 @@ typedef enum {
  * apart as faults are added. No brackets -- callers wrap it in whatever
  * their own JSON shape needs (a "choices" array vs. a bare value list). */
 #define FAULT_REASON_NAMES_JSON \
-  "\"none\",\"polarity\",\"zero_encoder\",\"endstop\",\"following_error\",\"sustained_current\""
+  "\"none\",\"polarity\",\"zero_encoder\",\"endstop\",\"following_error\",\"sustained_current\",\"watchdog_reset\""
 
 void FaultInit(void);
+/* Called during startup, after outputs and FaultInit(), before ticking. */
+void FaultLatchWatchdogReset(void);
 
 /* Runs the polarity + zero-encoder-pulse windowed detectors and the
  * following-error check every control tick. No-op (returns immediately) if

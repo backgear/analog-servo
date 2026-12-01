@@ -4,6 +4,7 @@
 #include <string.h>
 #include <stddef.h>
 #include "ConfigStore.h"
+#include "Watchdog.h"
 #include "main.h"
 #include "Output.h"   /* TORQUE_FULL_SCALE for the default clamp values */
 
@@ -20,25 +21,14 @@ extern const uint8_t __config_flash_start;
 #endif
 #define CONFIG_FLASH_MAGIC     0x54525153U   /* "TRQS" */
 
-/* Record layout version. Starts at 1 (never 0 or 0xFF -- those collide with
- * zeroed/erased flash). No migration: an old-version record is rejected and
- * defaults apply -- see AGENTS.md. Bump this on any field-layout change.
- * Two INDEPENDENT bumps to 2 happened in parallel and collided here: `main`
- * bumped 1->2 for zeroTrimCounts->zeroTrim's unit change (raw DAC/PWM codes
- * -> torque units), this branch separately bumped 1->2 for the new
- * outputTopology/commutation* fields below -- same number, different
- * layouts. Rebasing onto `main` combines both sets of fields into one
- * struct that matches NEITHER parent's v2 record, so this is now 3, not 2
- * -- any v1 OR either parent's v2 record is simply rejected here, same
- * "no migration" convention. */
-#define CONFIG_FLASH_VERSION   3U
+/* Reject old layouts and use defaults; no migration (see AGENTS.md).
+ * Bump on any field-layout change. Version 4 adds the device name while
+ * retaining commutation fields; starts at 1 to avoid zeroed/erased flash. */
+#define CONFIG_FLASH_VERSION   4U
 
 /* Fixed, padded record size -- a new field consumes reserved padding in
- * place, so this never needs to grow for a small addition. Grew from 104 to
- * 116 on this branch (outputTopology/commutationLearned/3 commutation
- * int32s = 14B needed, only 12B of _reserved was left -- see the struct's
- * trailing comment). */
-#define CONFIG_FLASH_RECORD_SIZE 116U
+ * place. The device name adds 24 bytes; keep eight reserved bytes. */
+#define CONFIG_FLASH_RECORD_SIZE 140U
 
 typedef struct {
   uint32_t magic;
@@ -65,6 +55,7 @@ typedef struct {
   int32_t  velocityJerk;
   int32_t  positionMoveFeedforwardQ8;
   int32_t  velocityErrorDeadbandCounts;
+  char deviceName[DEVICE_NAME_SIZE];
   uint8_t  outputTopology;               /* see Output.h's OutputTopology */
   uint8_t  commutationLearned;
   uint8_t  _pad2[2];                     /* keeps the next field 4-byte aligned */
@@ -105,6 +96,7 @@ static uint32_t RecordCrc(const ConfigFlashRecord *r) {
 
 void ConfigDataSetDefaults(ConfigData *cfg) {
   memset(cfg, 0, sizeof(*cfg));
+  strcpy(cfg->deviceName, DEVICE_NAME_DEFAULT);
   cfg->positionMoveFeedforwardQ8 = 0;
   cfg->servoMode = 0;                 /* Mode A (step/dir) */
   cfg->enabled = 0;                   /* don't auto-start on a fresh/defaulted config --
@@ -140,6 +132,7 @@ void ConfigDataSetDefaults(ConfigData *cfg) {
 int ConfigStoreSave(const ConfigData *cfg) {
   ConfigFlashRecord rec;
   memset(&rec, 0, sizeof(rec));
+  memcpy(rec.deviceName, cfg->deviceName, sizeof(rec.deviceName));
   rec.servoMode = cfg->servoMode;
   rec.enabled = cfg->enabled;
   rec.followingErrorHardFault = cfg->followingErrorHardFault;
@@ -174,6 +167,7 @@ int ConfigStoreSave(const ConfigData *cfg) {
   rec.crc = RecordCrc(&rec);
 
   int ok = 1;
+  WatchdogBeginFlash();
   HAL_FLASH_Unlock();
 
   FLASH_EraseInitTypeDef erase = {0};
@@ -196,6 +190,7 @@ int ConfigStoreSave(const ConfigData *cfg) {
   }
 
   HAL_FLASH_Lock();
+  WatchdogEndFlash();
   return ok ? 0 : -1;
 }
 
@@ -205,6 +200,12 @@ int ConfigStoreLoad(ConfigData *out) {
   if (rec->version != CONFIG_FLASH_VERSION) return -1;   /* no migration -- see ConfigStore.h */
   if (rec->crc != Crc32((const uint8_t *)rec + 8U, CONFIG_FLASH_RECORD_SIZE - 8U)) return -1;
 
+  /* Validate the bounded string before exposing flash contents to USB/CLI. */
+  char normalized[DEVICE_NAME_SIZE];
+  if (!memchr(rec->deviceName, '\0', sizeof(rec->deviceName)) ||
+      DeviceNameNormalize(rec->deviceName, normalized) != 0 ||
+      strcmp(normalized, rec->deviceName) != 0) return -1;
+  memcpy(out->deviceName, rec->deviceName, sizeof(out->deviceName));
   out->servoMode = rec->servoMode;
   out->enabled = rec->enabled;
   out->followingErrorHardFault = rec->followingErrorHardFault;
@@ -238,6 +239,7 @@ int ConfigStoreLoad(ConfigData *out) {
 }
 
 void ConfigStoreErase(void) {
+  WatchdogBeginFlash();
   HAL_FLASH_Unlock();
   FLASH_EraseInitTypeDef erase = {0};
   erase.TypeErase   = FLASH_TYPEERASE_PAGES;
@@ -246,4 +248,5 @@ void ConfigStoreErase(void) {
   uint32_t pageError = 0U;
   HAL_FLASHEx_Erase(&erase, &pageError);
   HAL_FLASH_Lock();
+  WatchdogEndFlash();
 }

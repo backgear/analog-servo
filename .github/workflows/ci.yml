@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [analog_servo, analog_servo_f103, analog_servo_two_phase]
+        environment: [analog_servo, analog_servo_hsi, analog_servo_f103, analog_servo_f103_128k, analog_servo_two_phase]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -42,6 +42,11 @@ jobs:
         run: pip install platformio
       - name: Build firmware
         run: pio run -d firmware -e ${{ matrix.environment }}
+      - name: Check built image identity
+        run: python -m unittest discover -s tools -p 'test_build_id.py' -v
+      - name: Check F103 scarce/full features
+        if: startsWith(matrix.environment, 'analog_servo_f103')
+        run: python -m unittest discover -s tools -p 'test_f103_flash_features.py' -v
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v4
         with:

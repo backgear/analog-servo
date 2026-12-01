@@ -54,6 +54,11 @@ def build_driver(build_dir, simmy):
     # Match the published library's source list: config parsing also validates
     # induction and electrical-model parameters, even for a mechanical plant.
     sources += [simmy / 'src' / name for name in SIMMY_SOURCES]
+    # Newer Simmy config parsing also validates electromagnetic actuators.
+    # The documented pin does not need this object; include it when present.
+    actuator_models = simmy / 'src/simmy_solenoid.c'
+    if actuator_models.is_file():
+        sources.append(actuator_models)
     for path in [simmy / 'include/simmy.h', *sources]:
         if not path.is_file():
             raise FileNotFoundError(f'missing {path}; set --simmy-dir or SIMMY_DIR')

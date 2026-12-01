@@ -105,6 +105,11 @@ experiments remain separate from this board-support change. Mode A
 step/dir and Mode C analog-input operation on F103 are not yet
 bench-validated.
 
+The F103 also enables a 20 ms nominal independent watchdog. A watchdog
+reset boots into a latched fault with motion disabled and communications
+available. This recovery path is **not yet bench-validated**; see
+[watchdog operation and reset-safe wiring](firmware/WATCHDOG.md) before use.
+
 The F103 outputs positive/negative torque PWM on PA6/PA7. Hardware enable
 is PB12; the UART console uses USART1 on PA9/PA10. Use an external ST-LINK
 to flash it. The flash-config page starts at `0x0800FC00` on the documented
@@ -141,6 +146,33 @@ version — see *Repo map* below):
 - `brushed-dc-magnetic-encoder.md` — the high-inertia case: a treadmill
   motor (large flywheel) with a magnetic encoder added, also through a
   TQ10 card. No bench time on this one yet.
+
+## USB device name
+
+The USB product name defaults to `default-servo` (manufacturer:
+`analog-servo`). Set a name through the CLI:
+
+```text
+set device.name Kevin
+get device.name
+config save
+```
+
+`get device.name` returns `kevin-servo`. Reset or power-cycle the board
+**after saving** to apply it to USB enumeration; merely reconnecting USB
+without resetting does not apply a live edit. Hosts may cache display names.
+The hardware-derived USB serial number stays unchanged.
+
+Names accept 1–16 ASCII letters, digits, or hyphens, with no leading or
+trailing hyphen. Letters become lowercase and `-servo` is appended; an
+already suffixed name such as `Kevin-servo` also works. Use
+`set device.name default` to restore the default name, then save and reset.
+
+**Not yet bench-validated:** normalization/protocol tests and the firmware
+build pass, but USB enumeration and flash persistence need hardware testing.
+This changes the flash record to version 2: existing version-1 settings are
+rejected and firmware defaults apply, with no migration. Record your tuning
+settings before flashing and reapply them afterward.
 
 ## Repo map
 

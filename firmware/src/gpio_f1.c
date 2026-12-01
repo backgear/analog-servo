@@ -98,15 +98,15 @@ void GpioInit(void) {
   HAL_GPIO_Init(FAULT_OUT_GPIO_PORT, &g);
   FaultOutWrite(0);
 
-  /* True-zero clamp control: push-pull, released (low) at boot -- Output.c's
-   * OutputForceSafe()/OutputSetTorqueCommand() are the only things that ever
-   * touch this afterward, and neither runs before this point in main(). */
+  /* Assert before switching to output mode; keep startup torque clamped.
+   * An external pull-up must hold this active-high signal safe during reset.
+   * Normal output writes release it only after initialization. */
+  ZeroClampWrite(1);
   g.Mode  = GPIO_MODE_OUTPUT_PP;
   g.Pull  = GPIO_NOPULL;
   g.Speed = GPIO_SPEED_FREQ_LOW;
   g.Pin   = ZERO_CLAMP_PIN;
   HAL_GPIO_Init(ZERO_CLAMP_GPIO_PORT, &g);
-  ZeroClampWrite(0);
 
   /* Tick-active + signal-busy debug pins + LED: plain push-pull outputs. */
   g.Mode  = GPIO_MODE_OUTPUT_PP;

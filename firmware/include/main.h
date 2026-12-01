@@ -1,22 +1,7 @@
 #ifndef MAIN_H
 #define MAIN_H
 
-/* Flash capacity, not MCU family, decides whether tuning and the second
- * CLI transport are available. Compile their sources in both builds;
- * --gc-sections drops unreachable implementations from the scarce build. */
-#if defined(STM32F103xB) && !defined(FLASH_IS_SCARCE)
-#ifndef ANALOG_SERVO_HAS_AUTOTUNE
-#define ANALOG_SERVO_HAS_AUTOTUNE
-#endif
-#ifndef ANALOG_SERVO_HAS_UART
-#define ANALOG_SERVO_HAS_UART
-#endif
-#endif
-
-#if defined(FLASH_IS_SCARCE) && \
-    (defined(ANALOG_SERVO_HAS_AUTOTUNE) || defined(ANALOG_SERVO_HAS_UART))
-#error "FLASH_IS_SCARCE excludes autotune/RLS and the UART CLI"
-#endif
+#include "BuildFeatures.h"
 
 #if defined(STM32L152xE)
 #include "stm32l1xx_hal.h"
@@ -133,6 +118,7 @@ const FaultFreezeFrame *AppGetFaultFreeze(void);
 
 /* In-RAM working config -- gains/clamps/following-error/mode/polarity. */
 const ConfigData *AppGetConfig(void);
+int AppSetDeviceName(const char *value);
 void AppSetGains(int32_t posGainQ8, int32_t velGainKpQ8, int32_t velGainKiQ8);
 void AppSetTorqueClamp(int32_t clampMin, int32_t clampMax);
 void AppSetVelocityClamp(int32_t clamp);

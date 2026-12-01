@@ -47,6 +47,7 @@ void      AppSetCommandedVelocity(int32_t v) { sCommandedVelocity = v; }
 int32_t   AppGetPositionCmd(void) { return sPositionCmd; }
 void      AppSetPositionCmd(int32_t t) { sPositionCmd = t; }
 const ConfigData *AppGetConfig(void) { return &sConfig; }
+int AppSetDeviceName(const char *value) { return DeviceNameNormalize(value, sConfig.deviceName); }
 static int               sFaultFreezeExists = 0;
 static FaultFreezeFrame  sFaultFreeze;
 int                     AppFaultFreezeExists(void) { return sFaultFreezeExists; }
@@ -431,6 +432,29 @@ static void test_position_reset_pulse_and_state_rejection(void) {
   TEST_ASSERT_EQUAL_INT32(0, sConfigSaveCalls);
 }
 
+static void test_device_name(void) {
+  run("set device.name Kevin");
+  TEST_ASSERT_NULL(strstr(cap, "error="));
+  capReset();
+  run("get device.name");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "device.name=kevin-servo"));
+  TEST_ASSERT_EQUAL_INT(0, DeviceNameNormalize("KEVIN-SERVO", sConfig.deviceName));
+  TEST_ASSERT_EQUAL_STRING("kevin-servo", sConfig.deviceName);
+  const char *invalid[] = { "", "-", "-servo", "-kevin", "kevin-", "kevin!", "two words", "12345678901234567", "\xc3\xa9" };
+  for (unsigned i = 0; i < sizeof(invalid)/sizeof(invalid[0]); i++) {
+    TEST_ASSERT_EQUAL_INT(-1, DeviceNameNormalize(invalid[i], sConfig.deviceName));
+    TEST_ASSERT_EQUAL_STRING("kevin-servo", sConfig.deviceName);
+  }
+  TEST_ASSERT_EQUAL_INT(0, DeviceNameNormalize("1234567890123456", sConfig.deviceName));
+  capReset(); run("get device.name");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "device.name=1234567890123456-servo"));
+  TEST_ASSERT_EQUAL_INT(0, DeviceNameNormalize("default", sConfig.deviceName));
+  TEST_ASSERT_EQUAL_STRING(DEVICE_NAME_DEFAULT, sConfig.deviceName);
+  capReset(); run("set device.name bad!");
+  TEST_ASSERT_NOT_NULL(strstr(cap, "error=invalid value"));
+  TEST_ASSERT_EQUAL_STRING(DEVICE_NAME_DEFAULT, sConfig.deviceName);
+}
+
 static void test_get_known_var(void) {
   run("get position.kp");
   TEST_ASSERT_NOT_NULL(strstr(cap, "position.kp=256"));
@@ -671,7 +695,7 @@ static void test_monitor_schema_json_describes_the_real_frame(void) {
    * read FAULT_REASON_NAMES_JSON, so this also guards against the two
    * drifting apart (see Fault.h). */
   TEST_ASSERT_NOT_NULL(strstr(json, "\"fault_reasons\":[\"none\",\"polarity\",\"zero_encoder\","
-                                      "\"endstop\",\"following_error\",\"sustained_current\"]"));
+                                      "\"endstop\",\"following_error\",\"sustained_current\",\"watchdog_reset\"]"));
   TEST_ASSERT_NOT_NULL(strstr(json, "\"rx_commands\""));
   TEST_ASSERT_EQUAL_CHAR('\n', json[strlen(json) - 1]);   /* single trailing newline, no CRLF */
 }
@@ -1651,6 +1675,7 @@ int main(void) {
   RUN_TEST(test_position_reset_pulse_and_state_rejection);
   RUN_TEST(test_sample_is_one_coherent_read_without_enabling_monitor);
   RUN_TEST(test_schema_describes_wire_types_units_and_choices);
+  RUN_TEST(test_device_name);
   RUN_TEST(test_get_known_var);
   RUN_TEST(test_get_unknown_var);
   RUN_TEST(test_set_and_get_roundtrip);
