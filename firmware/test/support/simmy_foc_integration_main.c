@@ -132,6 +132,7 @@ HAL_StatusTypeDef HAL_DAC_SetValue(DAC_HandleTypeDef *hdac, uint32_t channel,
   return HAL_OK;
 }
 void ZeroClampWrite(int asserted) { (void)asserted; }
+void DriveEnableWrite(int enabled) { (void)enabled; }
 void PhaseSignWrite(int channel, int negative) { sCapturedSign[channel] = negative; }
 void Error_Handler(void) {
   fprintf(stderr, "Output.c called Error_Handler() -- aborting\n");

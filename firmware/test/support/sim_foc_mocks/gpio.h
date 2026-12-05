@@ -15,6 +15,7 @@
 /* Active-high: drive HIGH to assert (close) the hardware true-zero clamp,
  * LOW to release it -- see firmware/include/gpio.h's real declaration. */
 void ZeroClampWrite(int asserted);
+void DriveEnableWrite(int enabled);
 
 /* channel 0 = phase A, 1 = phase B. Active-high = negative -- see
  * firmware/include/gpio.h's real PHASE_A_SIGN_PIN comment. */
