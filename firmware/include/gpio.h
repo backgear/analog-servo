@@ -115,7 +115,12 @@
 
 /* Fault output, open-drain, active-low -- wire-ORed onto a shared fault bus. */
 #define FAULT_OUT_GPIO_PORT GPIOB
-#define FAULT_OUT_PIN        GPIO_PIN_4
+#define FAULT_OUT_PIN        GPIO_PIN_13
+
+/* Drive enable: active-low, 3.3 V push-pull. An external pull-up must hold
+ * it HIGH (disabled) during reset. Not yet bench-validated on either board. */
+#define DRIVE_ENABLE_GPIO_PORT GPIOB
+#define DRIVE_ENABLE_PIN        GPIO_PIN_4
 
 #if defined(STM32L152xE)
 /* Debug-only: high for the duration of the 1kHz control-tick ISR body --
@@ -128,10 +133,9 @@
 #endif
 
 /* Debug-only: high for just the built-in test-signal generator's branch --
- * narrower bracket than TICK_ACTIVE_PIN. Same pin on both boards -- F103
- * moved off PB11 to free PB10/PB11 (USART3) for Tamagawa feedback. */
+ * narrower bracket than TICK_ACTIVE_PIN. Same pin on both boards. */
 #define SIGNAL_BUSY_GPIO_PORT GPIOB
-#define SIGNAL_BUSY_PIN        GPIO_PIN_13
+#define SIGNAL_BUSY_PIN        GPIO_PIN_14
 
 /* Hardware "true-zero" clamp: drives an external analog switch that shorts
  * the op-amp's differential input pins together, forcing the analog output
@@ -174,6 +178,10 @@
 
 void GpioInit(void);
 void LedWrite(int on);
+
+/* LOW while enabled or running a learn/test pulse; HIGH when disabled.
+ * HW_ENABLE input deassertion still needs drive torque to decelerate/hold. */
+void DriveEnableWrite(int enabled);
 
 /* Open-drain, active-low: drive LOW (sink current) to assert the fault
  * output, release (float high via an external pull-up) to clear it. */

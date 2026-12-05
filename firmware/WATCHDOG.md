@@ -51,6 +51,14 @@ external pull-up (or equivalent reset-safe drive inhibit) that asserts it
 while the MCU GPIO is high-impedance. Check that the actual switch circuit
 honors this polarity and power sequencing.
 
+PB4 is the active-low drive-enable output. Add an external pull-up,
+usually 10 kΩ to 3.3 V, so reset disables the drive. PB4 resets as NJTRST
+with a weak internal pull-up; firmware preloads HIGH before taking GPIO
+control. Use SWD only: a JTAG debugger could drive NJTRST LOW and enable
+the drive. PB13 is now the active-low, open-drain fault output; PB14 is
+the signal-busy debug output. These assignments and reset-time behavior
+are **not yet bench-validated**.
+
 GPIO initialization preloads the clamp asserted before selecting output
 mode. Startup keeps it asserted until a normal output write; watchdog
 recovery instead keeps asserting it through the fault path. Software alone
@@ -59,12 +67,13 @@ cannot make the interval before GPIO initialization safe.
 ## Flash operations
 
 Flash erase/program stalls can exceed the running timeout. Configuration
-save and erase temporarily select a **250 ms nominal** timeout and assert
-the zero clamp. Normal control output writes cannot release that clamp
-while the flash operation is active. Control ticks also stop feeding the
+save and erase temporarily select a **250 ms nominal** timeout, disable
+the drive, and assert the zero clamp. Normal control output writes cannot
+release that clamp while the flash operation is active. Control ticks also stop feeding the
 watchdog during this window, so a stuck flash operation remains bounded.
 Completion restores the 20 ms timeout; the next normal output write may
-release the clamp if no fault is latched.
+release the clamp if no fault is latched. The next control tick restores
+drive enable only if normal operation or a learn/test pulse needs it.
 
 This deliberately interrupts torque during save/erase. Do not save a
 configuration during motion. The 250 ms setting is about 167–333 ms across
@@ -84,7 +93,7 @@ PYTHONPATH=tools python -m unittest tools.test_watchdog tools.test_monitor_frame
 Before enabling a real drive:
 
 - Measure the interval from the last refresh to reset, and confirm the
-  clamp stays asserted throughout reset and startup.
+  clamp stays asserted and PB4 stays HIGH throughout reset and startup.
 - Stop the control timer and separately hang the control ISR or mask
   interrupts. Each must reset into `watchdog_reset` with USB available.
 - Repeat with persisted `axis.enabled=1`. Neither fault clear alone nor an

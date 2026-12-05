@@ -110,9 +110,32 @@ reset boots into a latched fault with motion disabled and communications
 available. This recovery path is **not yet bench-validated**; see
 [watchdog operation and reset-safe wiring](firmware/WATCHDOG.md) before use.
 
-The F103 outputs positive/negative torque PWM on PA6/PA7. Hardware enable
-is PB12; the UART console uses USART1 on PA9/PA10. Use an external ST-LINK
-to flash it. The flash-config page starts at `0x0800FC00` on the documented
+The F103 outputs positive/negative torque PWM on PA6/PA7. The UART console
+uses USART1 on PA9/PA10. Use an external ST-LINK in **SWD mode**, not JTAG,
+to flash it.
+
+| F103 pin | Function | Electrical behavior |
+| --- | --- | --- |
+| PB12 | Hardware enable input | Active-low, internal pull-up; HIGH requests deceleration/hold |
+| PB4 | Drive enable output | Active-low, 3.3 V push-pull; HIGH disables the drive |
+| PB13 | Fault output | Active-low, open-drain; requires an external pull-up |
+| PB14 | Signal-busy debug output | HIGH during the test-signal branch of a control tick |
+
+Drive enable stays LOW while internally enabled (including holding at zero
+speed), or while running learn/test pulses with `axis.enabled=0`. It goes
+HIGH when disabled or hard-faulted, and during F103 flash-write quiescence.
+The PB12 input does not cut drive enable: deceleration/hold still needs torque.
+These output assignments and drive-enable behavior are **not yet
+bench-validated**. The PB4/PB13/PB14 assignments also apply to the L152.
+
+Add an external pull-up, typically 10 kΩ to 3.3 V, on PB4 so reset keeps the
+drive disabled. PB4 resets as NJTRST with a weak internal pull-up. Firmware
+preloads HIGH before taking GPIO control and disables JTAG while retaining
+SWD on PA13/PA14. Do not connect a JTAG debugger's NJTRST signal to this
+pin: it could assert drive enable. Check the drive's input voltage/current
+requirements; this GPIO must not directly drive a 24 V enable circuit.
+
+The flash-config page starts at `0x0800FC00` on the documented
 64 KiB part. `output.trim` uses signed torque units (full scale ±32767),
 not raw DAC/PWM codes. Config version 2 rejects older saved records;
 restore your settings and run `config save` after upgrading.

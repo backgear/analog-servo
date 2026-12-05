@@ -124,6 +124,7 @@ void OutputSetTwoPhaseCommand(int32_t ia, int32_t ib) {
 }
 
 void OutputForceSafe(void) {
+  DriveEnableWrite(0);
   ZeroClampWrite(1);   /* hardware-enforced zero, independent of firmware correctness */
   /* Both topologies agree "zero" is both channels at their own code-0
    * (OutputSplitTwoPhase() emits magnitude 0 for ia=ib=0, sign don't-care)
@@ -161,6 +162,7 @@ void OutputSetTorqueCommand(int32_t torqueCommandQ) {
 }
 
 void OutputForceSafe(void) {
+  DriveEnableWrite(0);
   ZeroClampWrite(1);   /* hardware-enforced zero, independent of firmware correctness */
   OutputWritePwm(0);
 }
