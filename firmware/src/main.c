@@ -738,6 +738,12 @@ void AppControlTick(void) {
 
   if (ExcitationTakeMotionStop()) sCommandedVelocity = 0;
   int rawExcitation = ExcitationActive() && ExcitationTorqueMode();
+  /* Snapshot before ticking generators: an impulse can return nonzero
+   * torque and clear its active flag in the same call. */
+  int driveEnabled = sEnabled || sLearningActive || AppAutotuneBusy() || SignalIsActive() || rawExcitation;
+#ifdef ANALOG_SERVO_TWO_PHASE_DRIVE
+  driveEnabled = driveEnabled || sCommLearningActive || sPoleLearnActive;
+#endif
   int32_t torqueCommand = 0;
 
   if (sLearningActive) {
@@ -1061,6 +1067,11 @@ void AppControlTick(void) {
     IndicatorSetState(sEnabled ? INDICATOR_RUNNING : INDICATOR_IDLE);
     sLastTorqueCommand = torqueCommand;
   }
+  /* Enable the drive for holding as well as motion, including commissioning
+   * pulses that run with axis.enabled=0. Do not gate on HW_ENABLE: its
+   * deassertion requests deceleration/hold, which still needs torque.
+   * OutputForceSafe() also disables immediately on faults/flash quiescence. */
+  DriveEnableWrite(driveEnabled && !FaultIsLatched() && !WatchdogFlashActive());
   sLastVelocityActual = velocityActual;
   sControlSample.tick++;
   sControlSample.position = EncoderGetPositionCounts();

@@ -228,6 +228,8 @@ HAL_StatusTypeDef HAL_DAC_SetValue(DAC_HandleTypeDef *hdac, uint32_t channel,
   sCapturedDacCode[channel] = (int32_t)value;
   return HAL_OK;
 }
+static int sDriveEnabled;
+void DriveEnableWrite(int enabled) { sDriveEnabled = enabled; }
 void ZeroClampWrite(int asserted) { (void)asserted; }
 void PhaseSignWrite(int channel, int negative) { sCapturedSign[channel] = negative; }
 
@@ -455,6 +457,11 @@ int main(void) {
                             Ia/Ib via Commutation.c, writes them via Output.c --
                             all captured above, nothing else */
 
+    if (sDriveEnabled != !FaultIsLatched()) {
+      fprintf(stderr, "FAIL -- drive enable must follow learning, including with axis disabled\n");
+      return 1;
+    }
+
     int32_t recoveredIa, recoveredIb;
     StandInAmpReadLastCommand(&recoveredIa, &recoveredIb);
     double torqueEquivalent = TorqueEquivalentQ15(recoveredIa, recoveredIb, trueElectricalAngleDeg);
@@ -465,6 +472,54 @@ int main(void) {
     if (!isfinite(SimmyChainFeedbackPositionCounts(&chainState, &chainParams) * 1.0)) {
       anyNonFinite = 1;
     }
+  }
+
+  AppControlTick();
+  if (sDriveEnabled) {
+    fprintf(stderr, "FAIL -- idle drive must be disabled\n");
+    return 1;
+  }
+  AppSetEnabled(1);
+  AppControlTick();
+  if (!sDriveEnabled) {
+    fprintf(stderr, "FAIL -- enabled hold needs drive enable\n");
+    return 1;
+  }
+  FaultEndstopIsr();
+  if (sDriveEnabled) {
+    fprintf(stderr, "FAIL -- fault must disable drive immediately\n");
+    return 1;
+  }
+  AppControlTick();
+  if (sDriveEnabled) {
+    fprintf(stderr, "FAIL -- faulted tick must not re-enable drive\n");
+    return 1;
+  }
+
+  FaultClear();
+  AppSetEnabled(0);
+  AppSignalStart(SIGNAL_IMPULSE, SIGNAL_TARGET_TORQUE, 100, 1, 1);
+  AppControlTick();
+  if (!sDriveEnabled || SignalIsActive()) {
+    fprintf(stderr, "FAIL -- one-tick impulse needs enable even when it self-stops\n");
+    return 1;
+  }
+  AppControlTick();
+  if (sDriveEnabled) {
+    fprintf(stderr, "FAIL -- drive must disable after impulse\n");
+    return 1;
+  }
+  AppPolarityLearn();
+  AppControlTick();
+  if (!sDriveEnabled) {
+    fprintf(stderr, "FAIL -- polarity learn needs enable while axis disabled\n");
+    return 1;
+  }
+  FaultEndstopIsr();
+  AppControlTick();
+  if (sDriveEnabled) {
+    fprintf(stderr, "FAIL -- fault must override learning enable\n");
+    return 1;
   }
 
   int stillBusy = AppCommutationLearnBusy();

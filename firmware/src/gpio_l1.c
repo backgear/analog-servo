@@ -14,6 +14,15 @@ void GpioInit(void) {
 
   GPIO_InitTypeDef g = {0};
 
+  /* Preload disabled before switching to output; an external pull-up
+   * holds the active-low enable HIGH during reset. */
+  DriveEnableWrite(0);
+  g.Mode  = GPIO_MODE_OUTPUT_PP;
+  g.Pull  = GPIO_NOPULL;
+  g.Speed = GPIO_SPEED_FREQ_LOW;
+  g.Pin   = DRIVE_ENABLE_PIN;
+  HAL_GPIO_Init(DRIVE_ENABLE_GPIO_PORT, &g);
+
   /* STEP (TIM2_ETR): AF push-pull with the TIM2 AF number. */
   g.Mode      = GPIO_MODE_AF_PP;
   g.Pull      = GPIO_PULLUP;
@@ -101,8 +110,8 @@ void GpioInit(void) {
   g.Pull  = GPIO_NOPULL;
   g.Speed = GPIO_SPEED_FREQ_LOW;
   g.Pin   = FAULT_OUT_PIN;
-  HAL_GPIO_Init(FAULT_OUT_GPIO_PORT, &g);
   FaultOutWrite(0);
+  HAL_GPIO_Init(FAULT_OUT_GPIO_PORT, &g);
 
   /* True-zero clamp control: push-pull, released (low) at boot. */
   g.Mode  = GPIO_MODE_OUTPUT_PP;
@@ -155,6 +164,10 @@ void GpioInit(void) {
 /* Active-HIGH (Nucleo LED2 wiring). */
 void LedWrite(int on) {
   HAL_GPIO_WritePin(LED_GPIO_PORT, LED_PIN, on ? GPIO_PIN_SET : GPIO_PIN_RESET);
+}
+
+void DriveEnableWrite(int enabled) {
+  HAL_GPIO_WritePin(DRIVE_ENABLE_GPIO_PORT, DRIVE_ENABLE_PIN, enabled ? GPIO_PIN_RESET : GPIO_PIN_SET);
 }
 
 void FaultOutWrite(int active) {
