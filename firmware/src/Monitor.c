@@ -4,8 +4,10 @@
 #include "Encoder.h"
 #include "Fault.h"
 #include "Excitation.h"
+#ifndef ANALOG_SERVO_DUE
 #include "usbd_cdc_composite_if.h"
 #include "usbd_cdc_composite.h"
+#endif
 #include <stdint.h>
 #include <stddef.h>
 #include "TinyFormat.h"
@@ -350,6 +352,9 @@ void MonitorTick(void) {
  * schema reply is served out of the persistent cached buffer rather than
  * a stack-local copy. */
 static int TransmitBytes(const uint8_t *data, uint16_t len) {
+#ifdef ANALOG_SERVO_DUE
+  return DueMonitorTransmit(data, len);
+#else
   /* USBD_COMPOSITE_CDC_SetTxBuffer derefs pClassData with no NULL check
    * (safe at every OTHER call site because it's only ever called from the
    * class driver's own Init(), after pClassData is allocated) -- this is a
@@ -362,6 +367,7 @@ static int TransmitBytes(const uint8_t *data, uint16_t len) {
   if (USBD_COMPOSITE_CDC_TransmitPacket(&hUsbDeviceFS, 1U) == USBD_BUSY) return 0;   /* retry next poll */
 
   return 1;
+#endif
 }
 static int TransmitFrame(const MonitorFrame *frame) {
   return TransmitBytes((const uint8_t *)frame, (uint16_t)sizeof(*frame));

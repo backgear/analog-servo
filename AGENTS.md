@@ -64,6 +64,11 @@ hardware paths and control experiments live on separate branches — see
 Unverified/no-bench-hours hardware paths currently live as draft PRs off
 `main`:
 
+- `arduino-due` — experimental SAM3X/Arduino Due backend: hardware
+  quadrature, two RC-filtered hardware PWM outputs, and dual native-USB
+  CDC, early-hook watchdog, and ST-Link/SWD upload with flash-boot
+  selection. Builds only; no bench validation. Config persistence is not
+  implemented. See `DUE.md`.
 - `monitor-usart` — a second, dedicated UART for binary telemetry,
   independent of composite USB.
 - `l4` — STM32L431 support (base: `monitor-usart`, since L431 has no USB

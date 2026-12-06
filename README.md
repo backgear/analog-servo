@@ -95,7 +95,12 @@ pio run -d firmware -e analog_servo_f103  # STM32F103C8T6
 python -m unittest discover -s tools -p 'test_*.py' -v
 ```
 
-CI runs native and host-tool tests and builds both boards. These checks
+The experimental Arduino Due port is described in [DUE.md](DUE.md). Build
+it with `pio run -d firmware -e analog_servo_due`. It uses hardware
+quadrature, RC-filtered hardware PWM, and two native-USB CDC ports; it is
+not yet bench-validated and is not a replacement for the targets above.
+
+CI runs native and host-tool tests and builds both STM32 boards. These checks
 catch logic and build regressions; they do not verify wiring, USB reset
 behavior, output filtering, or closed-loop stability on a motor.
 

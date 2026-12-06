@@ -48,7 +48,13 @@ class ElfBuildIdTests(unittest.TestCase):
         if not elves:
             self.skipTest('no firmware build')
         for elf in elves:
-            self.assertRegex(build_id.elf_build_id(elf.read_bytes()), r'^[0-9a-f]{40}$', str(elf))
+            identity = build_id.elf_build_id(elf.read_bytes())
+            if elf.parent.name == 'analog_servo_due':
+                # The experimental Due uses Arduino's stock linker script;
+                # AppGetBuildId explicitly reports no identity (DUE.md).
+                self.assertIsNone(identity, str(elf))
+            else:
+                self.assertRegex(identity, r'^[0-9a-f]{40}$', str(elf))
 
     def test_real_firmware_bin_carries_the_note(self):
         """The flashed image, not just the ELF, holds the note the board reads."""
@@ -56,6 +62,8 @@ class ElfBuildIdTests(unittest.TestCase):
         if not elves:
             self.skipTest('no firmware build')
         for elf in elves:
+            if elf.parent.name == 'analog_servo_due':
+                continue  # intentionally no retained note with the stock Due linker
             desc = bytes.fromhex(build_id.elf_build_id(elf.read_bytes()))
             whole = note(b'GNU\0', build_id.NT_GNU_BUILD_ID, desc)
             image = (elf.parent / 'firmware.bin').read_bytes()

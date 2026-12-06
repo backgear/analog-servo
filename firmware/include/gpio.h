@@ -1,6 +1,9 @@
 #ifndef GPIO_H
 #define GPIO_H
 
+#if defined(ANALOG_SERVO_DUE)
+#include "DueGpio.h"
+#else
 #if defined(STM32L152xE)
 #include "stm32l1xx_hal.h"
 #else
@@ -200,4 +203,5 @@ void BrakeReleaseWrite(int released);
  * PHASE_A_SIGN_PIN's comment. output.topology=two_phase_analog only. */
 void PhaseSignWrite(int channel, int negative);
 
+#endif /* !ANALOG_SERVO_DUE */
 #endif /* GPIO_H */

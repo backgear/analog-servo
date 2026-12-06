@@ -26,7 +26,11 @@ void     Tim2SetDirectionUp(int up);   /* writes CR1.DIR (1=up/0=down semantics 
 /* carrier = TIM3CLK/(ARR+1) -- F103's 72MHz TIM3CLK gives ARR=2249 (2250
  * steps) at exactly 32kHz (72e6/2250 = 32000, no rounding). Only built on
  * F103 -- L152's real DAC1 replaces this entirely, see Output.c. */
+#ifdef ANALOG_SERVO_DUE
+#define TIM3_PWM_ARR 2624U /* 84 MHz / 2625 = 32 kHz; D6/D7 hardware PWM */
+#else
 #define TIM3_PWM_ARR 2249U
+#endif
 void Tim3PwmInit(void);
 void Tim3PwmSetDuty(uint32_t ccrPos, uint32_t ccrNeg);   /* CH1 (positive) / CH2 (negative) */
 #endif

@@ -29,11 +29,15 @@
 #include "Polarity.h"
 #include "Indicator.h"
 #include "ConfigStore.h"
+#ifndef ANALOG_SERVO_DUE
 #include "usbd_desc.h"
+#endif
 #include "Monitor.h"
 #include "Protocol.h"
 #include "usart.h"
+#ifndef ANALOG_SERVO_DUE
 #include "usbd_cdc_composite_if.h"
+#endif
 #ifdef ANALOG_SERVO_TWO_PHASE_DRIVE
 #include "Hall.h"
 #include "Commutation.h"
@@ -41,7 +45,10 @@
 
 void Error_Handler(void) { __disable_irq(); while (1) { } }
 
-#if defined(STM32L152xE)
+#if defined(ANALOG_SERVO_DUE)
+/* Arduino's startup has already configured the 84 MHz clock. */
+void SystemClock_Config(void) {}
+#elif defined(STM32L152xE)
 /* NUCLEO-L152RE: 8 MHz HSE -> PLL x12 /3 -> 32 MHz SYSCLK (L152's max).
  * PLLVCO (96 MHz) / 2 = 48 MHz taps USB automatically.
  *
@@ -1120,7 +1127,12 @@ uint32_t AppGetMaxTickCycles(void) { return sMaxTickCycles; }
 extern const uint8_t __build_id_start[], __build_id_end[];
 
 uint32_t AppGetBuildId(const uint8_t **id) {
+#ifdef ANALOG_SERVO_DUE
+  (void)id;
+  return 0; /* Stock Arduino linker script does not retain a build-ID note. */
+#else
   return BuildIdFromNote(__build_id_start, (uint32_t)(__build_id_end - __build_id_start), id);
+#endif
 }
 
 #ifndef SYSCLK_HZ
@@ -1130,7 +1142,11 @@ int32_t AppGetLastTickLoadPct(void) {
   return (int32_t)((sLastTickCycles * 100U) / (SYSCLK_HZ / 1000U));
 }
 
+#ifdef ANALOG_SERVO_DUE
+int DueServoMain(void) {
+#else
 int main(void) {
+#endif
   WatchdogCaptureReset();
   HAL_Init();
   SystemClock_Config();
@@ -1171,9 +1187,13 @@ int main(void) {
   IndicatorInit();
   ProtocolInit();
   MonitorInit();
+#ifdef ANALOG_SERVO_DUE
+  DueTransportInit();
+#else
   USBD_SetProductName(sConfig.deviceName);
   UsbCompositeCdcInit();   /* channel 0: CLI (Protocol.c); channel 1: binary
                                telemetry (Monitor.c) -- see docs/monitor-protocol.md */
+#endif
 #ifdef ANALOG_SERVO_HAS_UART
   UsartInit();
 #endif
@@ -1196,6 +1216,9 @@ int main(void) {
                                every other module is ready to be driven by it */
 
   for (;;) {
+#ifdef ANALOG_SERVO_DUE
+    DueTransportPoll();
+#endif
     ProtocolPoll();
     IndicatorPoll();
     MonitorPoll();

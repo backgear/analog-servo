@@ -1,9 +1,10 @@
 #ifndef WATCHDOG_H
 #define WATCHDOG_H
 
-/* F103 IWDG: reset a stalled control loop, then boot into a serviceable fault.
- * Other boards retain their existing behavior. Not yet bench-validated. */
-#if defined(STM32F103xB)
+/* F103 IWDG / Due WDT: reset a stalled control loop, then boot into a
+ * serviceable fault. Other boards retain their existing behavior.
+ * Not yet bench-validated. Due configures WDT in Arduino's early hook. */
+#if defined(STM32F103xB) || defined(ANALOG_SERVO_DUE)
 void WatchdogCaptureReset(void); /* first call in main, before HAL clears flags */
 int WatchdogWasReset(void);
 void WatchdogStart(void);

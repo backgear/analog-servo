@@ -1,6 +1,9 @@
 #ifndef USART_H
 #define USART_H
 
+#if defined(ANALOG_SERVO_DUE)
+#include <stdint.h>
+#else
 #if defined(STM32L152xE)
 #include "stm32l1xx_hal.h"
 #else
@@ -19,6 +22,7 @@
  * `tamagawa-feedback`), not built here -- see AGENTS.md. */
 
 extern UART_HandleTypeDef hUart1;
+#endif /* !ANALOG_SERVO_DUE */
 
 void UsartInit(void);
 

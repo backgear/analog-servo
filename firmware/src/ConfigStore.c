@@ -8,6 +8,7 @@
 #include "main.h"
 #include "Output.h"   /* TORQUE_FULL_SCALE for the default clamp values */
 
+#ifndef ANALOG_SERVO_DUE
 #if defined(STM32F103xB)
 /* The linker reserves the last 1 KiB page, outside the code region. Use
  * its address directly; no probing or reliance on undocumented flash. */
@@ -93,6 +94,7 @@ static uint32_t Crc32(const uint8_t *data, uint32_t len) {
 static uint32_t RecordCrc(const ConfigFlashRecord *r) {
   return Crc32((const uint8_t *)r + 8U, (uint32_t)sizeof(*r) - 8U);
 }
+#endif /* !ANALOG_SERVO_DUE */
 
 void ConfigDataSetDefaults(ConfigData *cfg) {
   memset(cfg, 0, sizeof(*cfg));
@@ -130,6 +132,10 @@ void ConfigDataSetDefaults(ConfigData *cfg) {
 }
 
 int ConfigStoreSave(const ConfigData *cfg) {
+#ifdef ANALOG_SERVO_DUE
+  (void)cfg;
+  return -1; /* No flash writes until a SAM3X persistence backend is validated. */
+#else
   ConfigFlashRecord rec;
   memset(&rec, 0, sizeof(rec));
   memcpy(rec.deviceName, cfg->deviceName, sizeof(rec.deviceName));
@@ -192,9 +198,14 @@ int ConfigStoreSave(const ConfigData *cfg) {
   HAL_FLASH_Lock();
   WatchdogEndFlash();
   return ok ? 0 : -1;
+#endif
 }
 
 int ConfigStoreLoad(ConfigData *out) {
+#ifdef ANALOG_SERVO_DUE
+  (void)out;
+  return -1;
+#else
   const ConfigFlashRecord *rec = (const ConfigFlashRecord *)(uintptr_t)CONFIG_FLASH_PAGE_ADDR;
   if (rec->magic != CONFIG_FLASH_MAGIC) return -1;
   if (rec->version != CONFIG_FLASH_VERSION) return -1;   /* no migration -- see ConfigStore.h */
@@ -236,9 +247,11 @@ int ConfigStoreLoad(ConfigData *out) {
   out->commutationCountsPerElecRev = rec->commutationCountsPerElecRev;
   out->commutationOffsetDeg = rec->commutationOffsetDeg;
   return 0;
+#endif
 }
 
 void ConfigStoreErase(void) {
+#ifndef ANALOG_SERVO_DUE
   WatchdogBeginFlash();
   HAL_FLASH_Unlock();
   FLASH_EraseInitTypeDef erase = {0};
@@ -249,4 +262,5 @@ void ConfigStoreErase(void) {
   HAL_FLASHEx_Erase(&erase, &pageError);
   HAL_FLASH_Lock();
   WatchdogEndFlash();
+#endif
 }
