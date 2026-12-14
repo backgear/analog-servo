@@ -8,6 +8,7 @@
  * output clamp, appropriate for a tier-1 pass.
  */
 #include "Control.h"
+#include "FixedMath.h"
 #include <limits.h>
 #include "Output.h"   /* TORQUE_FULL_SCALE only -- a plain #define, no HAL dependency,
                          so this stays natively testable. */
@@ -91,7 +92,7 @@ static int32_t VelocityTickQ8(int64_t targetQ8, int32_t measuredVelocity, int64_
   /* Average only P's measurement, preserving fractional velocity in Q8.
    * Two samples add 0.5 tick group delay, and exactly cancel alternating
    * one-count differences. Position, reference, I and fault input stay raw. */
-  sFilteredVelocityQ8 = sum * 256 / window;
+  sFilteredVelocityQ8 = DivPow2TowardZero64(sum * 256, (unsigned)shift);
   sLastVelocityTarget = (int32_t)(targetQ8 / 256);
   int64_t errorQ8 = targetQ8 - measuredQ8;
   sLastVelocityReferenceQ8 = targetQ8;

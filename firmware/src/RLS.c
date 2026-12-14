@@ -10,6 +10,7 @@
  * int64_t, same convention as Control.c's Clamp64/RoundQ16/sVelIntegralQ16.
  */
 #include "RLS.h"
+#include "IntSqrt.h"
 #include "Control.h"   /* ControlGetGains()->posGainQ8 only -- see CascadeStable() below.
                            Same portability class as GainGlide.c's existing Control.h
                            dependency: HAL-free, natively testable, no new link
@@ -29,19 +30,13 @@ static int64_t Clamp64(int64_t v, int64_t lo, int64_t hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
 
-/* Integer sqrt (Newton/Babylonian) -- used only to keep p12 PSD-consistent
- * with p11/p22 after clamping, see ClampCovariance() below. x is assumed
- * non-negative (callers only ever pass a clamped, already-non-negative
- * p11/p22). */
+/* floor(sqrt(x)) -- used only to keep p12 PSD-consistent with p11/p22
+ * after clamping, see ClampCovariance() below. x is assumed non-negative
+ * (callers only ever pass a clamped, already-non-negative p11/p22); a
+ * negative x returns 0. IntSqrt64 never rounds up, so the |p12| bound it
+ * builds can only be tighter than sqrt(p11*p22), never looser. */
 static int64_t ISqrt64(int64_t x) {
-  if (x < 2) return x < 0 ? 0 : x;
-  int64_t r = x;
-  int64_t y = (r + 1) / 2;
-  while (y < r) {
-    r = y;
-    y = (r + x / r) / 2;
-  }
-  return r;
+  return x < 0 ? 0 : (int64_t)IntSqrt64((uint64_t)x);
 }
 
 /* a <= 1.0 is a hard physical bound (no passive mechanical system gains

@@ -1,0 +1,23 @@
+{
+  "cases": 19,
+  "samples": 256,
+  "digests": [
+    272367397,
+    1239433121
+  ],
+  "elf_sha256": "ba6239690e1c5f0bd2aa36989899cfb2ffc24094af021c9855eaf90dcd6950cb",
+  "json_sha256": "880252489e3f024b01bc99c5cffbfa43b5379bffb01647815ddc41875064ee7a",
+  "bench_sha256": "35a6ea2c1f92f407432daf7bcd8d26a8fa44213e55a263f5da729e27d5bcfccd",
+  "sources": {
+    "test/support/MotionBenchCases.h": "9da088c5fe06ba9760b158bc9596524a7e8e9e30745f3a6dad4b19655cbac1df",
+    "test/support/MotionBaseline.c": "3e08cfa3cca6598ba1ace934aab098d96cbf00ccc0daf1778c12ad271cde1db5",
+    "src/MotionReference.c": "1cf91ccbf6f789637c5ad400e4ed8ee5d4cc66e66f579de27aba8c4596ecf34e",
+    "src/MotionRoots.c": "0fdc08f55abd2f10f480caf223b20167bd1d8b3d84ac1d13524d3cb882ea4668",
+    "src/IntSqrt.c": "d4b277af0279b5c3030017e3eaf4d15e64821ad239106f78fcd72807d391aa34",
+    "include/Motion.h": "19a284dec5135ef271f2b57ad20503b18a0d64bf227eebd42ebbf72ef9492248",
+    "include/MotionRoots.h": "66ec80b00cc800227b92c78e74d8935ce904b321b64b450987e35c7e3ef1d926",
+    "include/MotionProfile.h": "ca043dfffc195293838cdc2382f854693648a3dee45efa417396f9e887d7b173",
+    "include/MotionDiagnostics.h": "b97c5036e38d84ff5fe7ff22e662e254d5f5b4b10c795d027d4d809e783ea7fd",
+    "include/IntSqrt.h": "9d0b33bd7ca9ed3d7fd7d075e72ad2c0704014bb1c859e17c4e1b474c5596647"
+  }
+}

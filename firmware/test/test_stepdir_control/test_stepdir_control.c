@@ -25,6 +25,7 @@
 #include "ToyPlant.h"
 #include "MachinePresets.h"
 #include "main.h"
+#include "AppMotionStubs.h"
 #include "Encoder.h"
 #include "Output.h"
 #include "usart.h"

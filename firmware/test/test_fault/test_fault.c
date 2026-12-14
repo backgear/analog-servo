@@ -7,6 +7,7 @@
 #include <unity.h>
 #include "Fault.h"
 #include "main.h"
+#include "AppMotionStubs.h"
 #include "Encoder.h"
 #include "usart.h"
 #include "usbd_cdc_composite_if.h"
@@ -140,6 +141,21 @@ static void test_watchdog_reset_latches_until_explicit_clear(void) {
   FaultClear();
   TEST_ASSERT_FALSE(FaultIsLatched());
   TEST_ASSERT_EQUAL_INT(FAULT_NONE, FaultGetReason());
+}
+
+static void test_trajectory_fault_is_safe_and_preserves_first_reason(void) {
+  TEST_ASSERT_EQUAL_INT(6, FAULT_WATCHDOG_RESET);
+  TEST_ASSERT_EQUAL_INT(7, FAULT_TRAJECTORY);
+  FaultTrajectoryError();
+  TEST_ASSERT_TRUE(FaultIsLatched());
+  TEST_ASSERT_EQUAL_INT(FAULT_TRAJECTORY, FaultGetReason());
+  TEST_ASSERT_EQUAL_INT(1, sForceSafeCalls);
+  FaultLatchWatchdogReset();
+  TEST_ASSERT_EQUAL_INT(FAULT_TRAJECTORY, FaultGetReason());
+  FaultClear();
+  FaultLatchWatchdogReset();
+  FaultTrajectoryError();
+  TEST_ASSERT_EQUAL_INT(FAULT_WATCHDOG_RESET, FaultGetReason());
 }
 
 static void test_watchdog_reset_preserves_first_fault(void) {
@@ -413,6 +429,7 @@ int main(void) {
   RUN_TEST(test_clear_discards_acceleration_history);
   RUN_TEST(test_watchdog_reset_latches_until_explicit_clear);
   RUN_TEST(test_watchdog_reset_preserves_first_fault);
+  RUN_TEST(test_trajectory_fault_is_safe_and_preserves_first_reason);
   RUN_TEST(test_polarity_single_blip_does_not_latch);
   RUN_TEST(test_polarity_sustained_mismatch_latches);
   RUN_TEST(test_polarity_gated_below_threshold);
