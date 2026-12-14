@@ -105,6 +105,10 @@ int ConfigStoreSave(const ConfigData *cfg);
  * read. */
 int ConfigStoreLoad(ConfigData *out);
 
+/* Validated on-flash version; 0 if no valid current record exists.
+ * Reads flash without changing live settings. */
+uint32_t ConfigStoreGetStoredVersion(void);
+
 /* Page erase only, no programming. */
 void ConfigStoreErase(void);
 

@@ -2,7 +2,7 @@
  * Single-page flash persistence for the config record. See ConfigStore.h.
  */
 #include <string.h>
-#include <stddef.h>
+#include "ConfigRecord.h"
 #include "ConfigStore.h"
 #include "Watchdog.h"
 #include "main.h"
@@ -19,80 +19,6 @@ extern const uint8_t __config_flash_start;
  * flash only supports word (32-bit) writes. */
 #define CONFIG_FLASH_PAGE_ADDR 0x0807FF00U
 #endif
-#define CONFIG_FLASH_MAGIC     0x54525153U   /* "TRQS" */
-
-/* Reject old layouts and use defaults; no migration (see AGENTS.md).
- * Bump on any field-layout change. Version 4 adds the device name while
- * retaining commutation fields; starts at 1 to avoid zeroed/erased flash. */
-#define CONFIG_FLASH_VERSION   4U
-
-/* Fixed, padded record size -- a new field consumes reserved padding in
- * place. The device name adds 24 bytes; keep eight reserved bytes. */
-#define CONFIG_FLASH_RECORD_SIZE 140U
-
-typedef struct {
-  uint32_t magic;
-  uint32_t crc;      /* CRC32 over everything after magic+crc */
-  uint8_t  version;
-  uint8_t  servoMode;
-  uint8_t  followingErrorHardFault;
-  uint8_t  polarityLearned;
-  int32_t  posGainQ8, velGainKpQ8, velGainKiQ8;
-  int32_t  torqueClampMin, torqueClampMax, velocityClamp;
-  int32_t  followingErrorLimitCounts;
-  int8_t   polaritySign;
-  uint8_t  enabled;
-  uint8_t  _pad[2];
-  int32_t  zeroTrim;
-  int32_t  analogVelocityScaleQ8;
-  int32_t  analogVelocityHysteresisCounts;
-  int32_t  sustainedCurrentMinTorque;
-  int32_t  sustainedCurrentWindowTicks;
-  int32_t  rampAccelCountsPerTickPerSec;
-  int32_t  commandVelocityClamp;
-  int32_t  velocityFilterShift;
-  int32_t  accelerationFeedforwardQ8;
-  int32_t  velocityJerk;
-  int32_t  positionMoveFeedforwardQ8;
-  int32_t  velocityErrorDeadbandCounts;
-  char deviceName[DEVICE_NAME_SIZE];
-  uint8_t  outputTopology;               /* see Output.h's OutputTopology */
-  uint8_t  commutationLearned;
-  uint8_t  _pad2[2];                     /* keeps the next field 4-byte aligned */
-  int32_t  commutationPolePairs;
-  int32_t  commutationCountsPerElecRev;
-  int32_t  commutationOffsetDeg;
-  uint8_t  _reserved[8];  /* pads to CONFIG_FLASH_RECORD_SIZE -- zero-filled by
-                               ConfigStoreSave()'s memset before any field is set, so
-                               these read back as 0 until a future field claims some of
-                               them (shrink this array by exactly as many bytes as the
-                               new field adds; the _Static_assert below catches a
-                               mismatch). */
-} ConfigFlashRecord;
-
-_Static_assert(sizeof(ConfigFlashRecord) == CONFIG_FLASH_RECORD_SIZE,
-               "ConfigFlashRecord must stay exactly CONFIG_FLASH_RECORD_SIZE -- shrink "
-               "_reserved by however many bytes a new field adds, don't just let the "
-               "struct grow past it");
-_Static_assert(CONFIG_FLASH_RECORD_SIZE <= 256U, "config must fit the L152 flash page");
-_Static_assert(CONFIG_FLASH_RECORD_SIZE % 4U == 0U,
-               "CONFIG_FLASH_RECORD_SIZE must stay a multiple of 4 bytes -- L152's word "
-               "program path below writes exactly sizeof(rec)/4 words");
-
-/* CRC32 (IEEE 802.3, reflected, poly 0xEDB88320) -- table-less. */
-static uint32_t Crc32(const uint8_t *data, uint32_t len) {
-  uint32_t crc = 0xFFFFFFFFU;
-  while (len--) {
-    crc ^= *data++;
-    for (int i = 0; i < 8; i++)
-      crc = (crc >> 1) ^ (0xEDB88320U & (0U - (crc & 1U)));
-  }
-  return ~crc;
-}
-
-static uint32_t RecordCrc(const ConfigFlashRecord *r) {
-  return Crc32((const uint8_t *)r + 8U, (uint32_t)sizeof(*r) - 8U);
-}
 
 void ConfigDataSetDefaults(ConfigData *cfg) {
   memset(cfg, 0, sizeof(*cfg));
@@ -164,7 +90,7 @@ int ConfigStoreSave(const ConfigData *cfg) {
   rec.commutationOffsetDeg = cfg->commutationOffsetDeg;
   rec.version = CONFIG_FLASH_VERSION;
   rec.magic = CONFIG_FLASH_MAGIC;
-  rec.crc = RecordCrc(&rec);
+  rec.crc = ConfigRecordCrc(&rec, sizeof(rec));
 
   int ok = 1;
   WatchdogBeginFlash();
@@ -195,47 +121,13 @@ int ConfigStoreSave(const ConfigData *cfg) {
 }
 
 int ConfigStoreLoad(ConfigData *out) {
-  const ConfigFlashRecord *rec = (const ConfigFlashRecord *)(uintptr_t)CONFIG_FLASH_PAGE_ADDR;
-  if (rec->magic != CONFIG_FLASH_MAGIC) return -1;
-  if (rec->version != CONFIG_FLASH_VERSION) return -1;   /* no migration -- see ConfigStore.h */
-  if (rec->crc != Crc32((const uint8_t *)rec + 8U, CONFIG_FLASH_RECORD_SIZE - 8U)) return -1;
+  return ConfigRecordDecode((const void *)(uintptr_t)CONFIG_FLASH_PAGE_ADDR,
+                            CONFIG_FLASH_RECORD_SIZE, out);
+}
 
-  /* Validate the bounded string before exposing flash contents to USB/CLI. */
-  char normalized[DEVICE_NAME_SIZE];
-  if (!memchr(rec->deviceName, '\0', sizeof(rec->deviceName)) ||
-      DeviceNameNormalize(rec->deviceName, normalized) != 0 ||
-      strcmp(normalized, rec->deviceName) != 0) return -1;
-  memcpy(out->deviceName, rec->deviceName, sizeof(out->deviceName));
-  out->servoMode = rec->servoMode;
-  out->enabled = rec->enabled;
-  out->followingErrorHardFault = rec->followingErrorHardFault;
-  out->posGainQ8 = rec->posGainQ8;
-  out->velGainKpQ8 = rec->velGainKpQ8;
-  out->velGainKiQ8 = rec->velGainKiQ8;
-  out->torqueClampMin = rec->torqueClampMin;
-  out->torqueClampMax = rec->torqueClampMax;
-  out->velocityClamp = rec->velocityClamp;
-  out->commandVelocityClamp = rec->commandVelocityClamp;
-  out->velocityFilterShift = rec->velocityFilterShift;
-  out->accelerationFeedforwardQ8 = rec->accelerationFeedforwardQ8;
-  out->velocityJerk = rec->velocityJerk;
-  out->positionMoveFeedforwardQ8 = rec->positionMoveFeedforwardQ8;
-  out->followingErrorLimitCounts = rec->followingErrorLimitCounts;
-  out->polarityLearned = rec->polarityLearned;
-  out->polaritySign = rec->polaritySign;
-  out->zeroTrim = rec->zeroTrim;
-  out->analogVelocityScaleQ8 = rec->analogVelocityScaleQ8;
-  out->analogVelocityHysteresisCounts = rec->analogVelocityHysteresisCounts;
-  out->sustainedCurrentMinTorque = rec->sustainedCurrentMinTorque;
-  out->sustainedCurrentWindowTicks = rec->sustainedCurrentWindowTicks;
-  out->rampAccelCountsPerTickPerSec = rec->rampAccelCountsPerTickPerSec;
-  out->velocityErrorDeadbandCounts = rec->velocityErrorDeadbandCounts;
-  out->outputTopology = rec->outputTopology;
-  out->commutationLearned = rec->commutationLearned;
-  out->commutationPolePairs = rec->commutationPolePairs;
-  out->commutationCountsPerElecRev = rec->commutationCountsPerElecRev;
-  out->commutationOffsetDeg = rec->commutationOffsetDeg;
-  return 0;
+uint32_t ConfigStoreGetStoredVersion(void) {
+  return ConfigRecordStoredVersion((const void *)(uintptr_t)CONFIG_FLASH_PAGE_ADDR,
+                                   256U);
 }
 
 void ConfigStoreErase(void) {

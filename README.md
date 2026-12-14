@@ -137,7 +137,7 @@ requirements; this GPIO must not directly drive a 24 V enable circuit.
 
 The flash-config page starts at `0x0800FC00` on the documented
 64 KiB part. `output.trim` uses signed torque units (full scale ±32767),
-not raw DAC/PWM codes. Config version 2 rejects older saved records;
+not raw DAC/PWM codes. Config version 4 rejects older saved records;
 restore your settings and run `config save` after upgrading.
 
 **Q: Is this safe to run unattended, on a motor that can hurt something?**
@@ -193,9 +193,23 @@ already suffixed name such as `Kevin-servo` also works. Use
 
 **Not yet bench-validated:** normalization/protocol tests and the firmware
 build pass, but USB enumeration and flash persistence need hardware testing.
-This changes the flash record to version 2: existing version-1 settings are
-rejected and firmware defaults apply, with no migration. Record your tuning
-settings before flashing and reapply them afterward.
+Inspect the config format versions with these read-only CLI variables
+(also included in `settings` and `schema`):
+
+```text
+get config.version
+get config.stored_version
+```
+
+`config.version` is the format this firmware writes (`4`).
+`config.stored_version` is `4` if flash holds a valid current record, or `0`
+if the record is absent, corrupt, or uses an unsupported version. These queries do not load settings or write
+flash; `config defaults` only changes RAM and leaves the stored version alone.
+
+The flash record uses the full 256-byte L152 page, including reserved space
+for new fields. Old versions and corrupt records are rejected, so boot uses
+firmware defaults; there is no migration. Record your tuning settings before
+flashing and reapply them afterward. `config save` writes the current version.
 
 ## Repo map
 

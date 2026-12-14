@@ -26,6 +26,7 @@ void      AppSetCommandedVelocity(int32_t v) { (void)v; }
 int32_t   AppGetPositionCmd(void) { return 0; }
 void      AppSetPositionCmd(int32_t t) { (void)t; }
 static ConfigData sUnusedConfig;
+uint32_t ConfigStoreGetStoredVersion(void) { return 0; }
 const ConfigData *AppGetConfig(void) { return &sUnusedConfig; }
 int AppSetDeviceName(const char *v) { return DeviceNameNormalize(v, sUnusedConfig.deviceName); }
 static FaultFreezeFrame sUnusedFreeze;
