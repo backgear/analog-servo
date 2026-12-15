@@ -140,19 +140,31 @@ int  AppConfigSave(void);      /* 0 ok, -1 flash write failed */
 int  AppConfigLoad(void);      /* 0 ok (also applies gains/clamps to Control.c/Fault.c), -1 no valid record */
 void AppConfigDefaults(void);  /* reset in-RAM config to firmware defaults, NOT persisted */
 
-/* One-time bench/commissioning step: commands a brief known test torque
- * (bypassing the normal control cascade), observes the encoder's velocity
- * sign, and records it as the learned polarity -- Fault.c's continuous
- * polarity check flags a disagreement with this value. Non-blocking.
+/* One-time bench/commissioning step: commands a brief known test torque in
+ * EACH direction in turn (bypassing the normal control cascade), coasting
+ * to rest between them, observes the encoder's movement both times, and records the forward direction's
+ * sign as the learned polarity -- Fault.c's continuous polarity check flags
+ * a disagreement with this value. Non-blocking.
  *
- * If the observed movement is too small to trust, the attempt is rejected:
- * polarityLearned/polaritySign are left untouched and
- * AppGetPolarityLearnFailed() reports 1. See docs/primer/why-faults-matter.md
- * for why this check exists. */
+ * Disabling the axis aborts a running test. A second call while one runs is
+ * ignored. However it ends, any retained position move is cancelled and the
+ * position target is rebased on the encoder.
+ *
+ * If the shaft fails to come to rest before or after either pulse, either direction's
+ * movement is too small to trust, both move the same way, or the two
+ * magnitudes are severely asymmetric (e.g. a Hall-sequencing
+ * wiring fault on an external BLDC drive -- moves fine one way, weak/dead
+ * the other), the attempt is rejected: polarityLearned/polaritySign are left
+ * untouched and AppGetPolarityLearnFailed() reports 1 (with
+ * AppGetPolarityLearnAsymmetric() distinguishing which kind of failure it
+ * was). See docs/primer/why-faults-matter.md for why this check exists. */
 void AppPolarityLearn(void);
 int  AppPolarityLearnBusy(void);
 int  AppGetPolarityLearnFailed(void);
-int32_t AppGetPolarityLearnMovedCounts(void);   /* diagnostic: raw counts moved during the last attempt */
+int  AppGetPolarityLearnAsymmetric(void);       /* 1 if the last failed attempt failed specifically
+                                                    on forward/reverse asymmetry, not no-motion */
+int32_t AppGetPolarityLearnMovedCounts(void);        /* diagnostic: forward-phase raw counts moved */
+int32_t AppGetPolarityLearnMovedCountsReverse(void); /* diagnostic: reverse-phase raw counts moved */
 
 /* Relay-feedback velocity-loop autotune (Autotune.c). Refused (no-op) while
  * a hard fault is latched. Doesn't auto-apply its result; AppAutotuneApply()

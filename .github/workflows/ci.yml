@@ -26,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [analog_servo, analog_servo_hsi, analog_servo_f103, analog_servo_f103_128k, analog_servo_two_phase]
+        environment: [analog_servo, analog_servo_hsi, analog_servo_f103, analog_servo_f103_128k, analog_servo_two_phase, analog_servo_monitor_uart, analog_servo_l152_small]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

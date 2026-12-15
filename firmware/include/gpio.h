@@ -102,6 +102,15 @@
 #define UART_RX_PIN        GPIO_PIN_10
 #endif
 
+#ifdef ANALOG_SERVO_MONITOR_UART
+/* Monitor telemetry's own dedicated UART (USART1, TX-only) -- draft-PR
+ * addition, not part of `main`'s default build. See usart.h/Monitor.c and
+ * docs/monitor-protocol.md's dedicated-UART section. PA9 is free on this
+ * board (the CLI's own UART is USART2/PA2-PA3, see UART_TX_PIN above). */
+#define MONITOR_UART_TX_GPIO_PORT GPIOA
+#define MONITOR_UART_TX_PIN        GPIO_PIN_9
+#endif
+
 #if defined(STM32L152xE)
 /* Onboard LED (LD2), rerouted to PB15 by the DAC_OUT2 solder-bridge rework
  * (see docs/bringup.md) -- active-HIGH. */

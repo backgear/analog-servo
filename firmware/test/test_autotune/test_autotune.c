@@ -62,7 +62,9 @@ void AppConfigDefaults(void) {}
 void AppPolarityLearn(void) {}
 int  AppPolarityLearnBusy(void) { return 0; }
 int     AppGetPolarityLearnFailed(void) { return 0; }
+int     AppGetPolarityLearnAsymmetric(void) { return 0; }
 int32_t AppGetPolarityLearnMovedCounts(void) { return 0; }
+int32_t AppGetPolarityLearnMovedCountsReverse(void) { return 0; }
 void       AppSignalStart(SignalType t, SignalTarget tg, int32_t amp, uint32_t hp, uint32_t dur) {
   (void)t; (void)tg; (void)amp; (void)hp; (void)dur;
 }

@@ -451,6 +451,8 @@ static void getPolarityLearned(char *b, size_t n) { TinyFormat(b, n, "%d", AppGe
 static void getPolaritySign(char *b, size_t n)     { TinyFormat(b, n, "%d", AppGetConfig()->polaritySign); }
 static void getPolarityLearnFailed(char *b, size_t n) { TinyFormat(b, n, "%d", AppGetPolarityLearnFailed()); }
 static void getPolarityLastMovedCounts(char *b, size_t n) { TinyFormat(b, n, "%ld", (long)AppGetPolarityLearnMovedCounts()); }
+static void getPolarityMovedCountsReverse(char *b, size_t n) { TinyFormat(b, n, "%ld", (long)AppGetPolarityLearnMovedCountsReverse()); }
+static void getPolarityAsymmetric(char *b, size_t n) { TinyFormat(b, n, "%d", AppGetPolarityLearnAsymmetric()); }
 
 static void getEncoderZSeen(char *b, size_t n) { TinyFormat(b, n, "%d", EncoderZWasSeenSinceEnable()); }
 
@@ -608,6 +610,8 @@ static const var_entry_t kVars[] = {
   { "output.polarity",      getPolaritySign,      NULL, INT_META("sign") },
   { "output.polarity_failed",      getPolarityLearnFailed,     NULL, BOOL_META },
   { "output.polarity_motion", getPolarityLastMovedCounts, NULL, INT_META("encoder_count") },
+  { "output.polarity_motion_reverse", getPolarityMovedCountsReverse, NULL, INT_META("encoder_count") },
+  { "output.polarity_asymmetric",     getPolarityAsymmetric,         NULL, BOOL_META },
   { "encoder.index_seen",     getEncoderZSeen,      NULL, BOOL_META },
   { "fault.latched",      getFaultLatched,      NULL, BOOL_META },
   { "fault.reason",       getFaultReason,       NULL, ENUM_META(FAULT_REASON_NAMES_JSON) },

@@ -139,13 +139,14 @@ static uint32_t    sLastCycles = 0;
 #define POLARITY_LEARN_TEST_TORQUE    (TORQUE_FULL_SCALE / 3)
 #define POLARITY_LEARN_DURATION_TICKS 200   /* ~200ms @ 1kHz */
 static int      sLearningActive = 0;
-static int32_t  sLearningTicksRemaining = 0;
-static int32_t  sLearningStartPosition = 0;
+static PolarityRun sLearningRun;
 static int      sLearningFailed = 0;         /* last attempt rejected for insufficient
-                                                 movement (see Polarity.h) -- does NOT
+                                                 movement or severe forward/reverse
+                                                 asymmetry (see Polarity.h) -- does NOT
                                                  clear or overwrite a previously-learned
                                                  sConfig.polarityLearned/polaritySign */
-static int32_t  sLearningLastMovedCounts = 0;
+static int      sLearningAsymmetric = 0;     /* last FAILED attempt failed specifically on
+                                                 asymmetry, not plain no-motion */
 
 static OutputTopology sOutputTopology = OUTPUT_TOPOLOGY_ANALOG_TORQUE;
 
@@ -271,6 +272,21 @@ int AppSetServoMode(ServoMode mode) {
   return 0;
 }
 
+/* Every way a polarity learn ends: finished, faulted, or aborted. The test
+ * moved the shaft without updating any controller state, so rebase on where
+ * it is now; otherwise an enabled axis drives back to where the test began. */
+static void EndPolarityLearn(void) {
+  sLearningActive = 0;
+  ControlReset();
+  sPositionTargetAccum = EncoderGetPositionCounts();
+  sLastCommandedPosition = sPositionTargetAccum;
+  sLastCommandedVelocity = 0;
+  sMotionValid = 0;
+  sPositionRequested = 0;
+  sPositionCommand = 0;
+  (void)StepDirGetDeltaCounts();   /* drop steps received during the test */
+}
+
 int  AppGetEnabled(void) { return sEnabled; }
 void AppSetEnabled(int enabled) {
   uint32_t primask = __get_PRIMASK();
@@ -279,6 +295,12 @@ void AppSetEnabled(int enabled) {
   if (enabled && FaultGetReason() == FAULT_WATCHDOG_RESET) enabled = 0;
   sEnabled = enabled ? 1 : 0;
   sConfig.enabled = (uint8_t)sEnabled;   /* live-only -- `config save` persists it */
+  if (!sEnabled && sLearningActive) {
+    /* Disable is the stop command. A test waiting for the shaft to stop
+     * would otherwise pulse it again later. */
+    EndPolarityLearn();
+    sLearningFailed = 1;
+  }
   if (sEnabled) {
     ControlReset();
     sPositionTargetAccum = EncoderGetPositionCounts();
@@ -456,7 +478,13 @@ void AppConfigDefaults(void) {
 }
 
 void AppPolarityLearn(void) {
-  if (FaultIsLatched()) return;   /* can't learn while faulted */
+  /* The ISR must not see an active test with a half-initialized run. */
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  if (FaultIsLatched() || sLearningActive) {   /* faulted, or already running */
+    __set_PRIMASK(primask);
+    return;
+  }
   /* Fresh test, fresh fault-detection window: Fault.c's sPolarityMismatchTicks
    * (FAULT_POLARITY's streak counter) is deliberately left untouched -- not
    * reset -- whenever |torqueCommand|/|velocityActual| drop below their own
@@ -466,14 +494,17 @@ void AppPolarityLearn(void) {
    * and gives this run the full, honest POLARITY_WINDOW_TICKS it's
    * supposed to get. */
   FaultClear();
-  sLearningActive = 1;
-  sLearningTicksRemaining = POLARITY_LEARN_DURATION_TICKS;
-  sLearningStartPosition = EncoderGetPositionCounts();
+  PolarityRunStart(&sLearningRun, EncoderGetPositionCounts(), POLARITY_LEARN_DURATION_TICKS);
   sLearningFailed = 0;   /* clear any stale failure from a previous attempt */
+  sLearningAsymmetric = 0;
+  sLearningActive = 1;
+  __set_PRIMASK(primask);
 }
 int     AppPolarityLearnBusy(void) { return sLearningActive; }
 int     AppGetPolarityLearnFailed(void) { return sLearningFailed; }
-int32_t AppGetPolarityLearnMovedCounts(void) { return sLearningLastMovedCounts; }
+int     AppGetPolarityLearnAsymmetric(void) { return sLearningAsymmetric; }
+int32_t AppGetPolarityLearnMovedCounts(void) { return sLearningRun.movedForward; }
+int32_t AppGetPolarityLearnMovedCountsReverse(void) { return sLearningRun.movedReverse; }
 
 #ifdef ANALOG_SERVO_TWO_PHASE_DRIVE
 void AppCommutationLearn(void) {
@@ -758,25 +789,29 @@ void AppControlTick(void) {
     sMotionValid = 0;
     ControlSetTorqueScale(CONTROL_TORQUE_SCALE_FULL_Q8);   /* doesn't run ControlTick, but keep
                                                              it correct-by-construction */
-    torqueCommand = POLARITY_LEARN_TEST_TORQUE;
-    sLearningTicksRemaining--;
-    if (sLearningTicksRemaining <= 0) {
-      int32_t moved = EncoderGetPositionCounts() - sLearningStartPosition;
-      sLearningLastMovedCounts = moved;
+    int direction;
+    PolarityRunStatus status = PolarityRunTick(&sLearningRun, EncoderGetPositionCounts(), &direction);
+    torqueCommand = direction * POLARITY_LEARN_TEST_TORQUE;
+    if (status != POLARITY_RUN_BUSY) {
       int8_t sign;
-      if (PolarityLearnEvaluate(moved, &sign)) {
+      int asymmetric = 0;
+      if (status == POLARITY_RUN_DONE &&
+          PolarityLearnEvaluate(sLearningRun.movedForward, sLearningRun.movedReverse,
+                                &sign, &asymmetric)) {
         sConfig.polarityLearned = 1;
         sConfig.polaritySign = sign;
         sLearningFailed = 0;
+        sLearningAsymmetric = 0;
       } else {
-        /* No meaningful motion observed -- almost certainly a disconnected/
-         * seized motor or an unplugged encoder. Don't silently accept a
-         * bogus default sign; leave any previously-learned value untouched
-         * and flag the failure (output.polarity_failed) for the host to see. */
+        /* Never came to rest, too little motion, both pulses moved the same
+         * way, or one direction much weaker than the other (e.g. a Hall
+         * sequencing fault on an external BLDC drive). Keep any previously
+         * learned sign; output.polarity_failed and .polarity_asymmetric
+         * report it. */
         sLearningFailed = 1;
+        sLearningAsymmetric = asymmetric;
       }
-      sLearningActive = 0;
-      torqueCommand = 0;
+      EndPolarityLearn();
     }
 #ifdef ANALOG_SERVO_TWO_PHASE_DRIVE
   } else if (sCommLearningActive) {
@@ -896,7 +931,6 @@ void AppControlTick(void) {
   } else if (sEnabled && !FaultIsLatched()) {
     int32_t positionTarget;
     int64_t referenceVelocityQ8 = 0;
-    int positionTrajectoryActive = 0;
     /* hwEnableAsserted (above) is independent of axis.enabled -- when
      * deasserted, this branch still runs; it just overrides the target fed
      * into the cascade, so Control.c keeps running and smoothly
@@ -929,19 +963,21 @@ void AppControlTick(void) {
       if (sMotionLastCycles > sMotionEvalCyclesMax) sMotionEvalCyclesMax = sMotionLastCycles;
       if (!motionOk || sMotionLastCycles >= SYSCLK_HZ/1000U) FaultTrajectoryError();
       const Motion *active = MotionQueueActive(&sMotionQueue);
-      positionTrajectoryActive = active->positionMode;
       referenceVelocityQ8 = MotionVelocityQ8(active);
       sLastCommandedVelocity = (int32_t)(referenceVelocityQ8/256);
       referenceVelocityQ8 = referenceVelocityQ8 *
-          (positionTrajectoryActive ? sConfig.positionMoveFeedforwardQ8 : 256)/256;
+          (active->positionMode ? sConfig.positionMoveFeedforwardQ8 : 256)/256;
       sPositionTargetAccum = MotionPositionCounts(active);
       positionTarget = sPositionTargetAccum;
       sLastCommandedPosition = positionTarget;
     }
     ControlSetTorqueScale(CONTROL_TORQUE_SCALE_FULL_Q8);
     int32_t positionActual = EncoderGetPositionCounts();
-    torqueCommand = ControlTickWithReferenceLimitQ8(positionTarget, positionActual, velocityActual,
-        referenceVelocityQ8, positionTrajectoryActive ? CommandVelocityLimit() : sConfig.velocityClamp, dtCycles);
+    /* trajectory.velocity_limit bounds the reference, not this target: capping
+     * the target there too leaves the position loop no room to close a lag
+     * while cruising. velocity.limit still bounds it. */
+    torqueCommand = ControlTickWithReferenceQ8(positionTarget, positionActual, velocityActual,
+        referenceVelocityQ8, dtCycles);
     if (sConfig.polarityLearned) torqueCommand *= sConfig.polaritySign;
 #ifdef ANALOG_SERVO_HAS_AUTOTUNE
     /* Near-passive observer -- sees the same already-polarity-corrected
@@ -1042,6 +1078,15 @@ void AppControlTick(void) {
     if (ExcitationActive() || ExcitationSample()) {
       ExcitationStop(4);
       (void)ExcitationTick(0, 0, 0); /* clear unapplied sample without misreporting clipping */
+    }
+    if (sLearningActive) {
+      /* ditto for polarity-learn -- without this, a fault latching during
+       * the forward phase would force output to zero (OutputForceSafe()
+       * below) while the state machine still sailed into the reverse
+       * phase, making its "didn't move" measurement meaningless rather
+       * than a real finding. */
+      EndPolarityLearn();
+      sLearningFailed = 1;
     }
     OutputForceSafe();
     IndicatorSetState(INDICATOR_FAULT);
@@ -1222,6 +1267,10 @@ int main(void) {
                                telemetry (Monitor.c) -- see docs/monitor-protocol.md */
 #ifdef ANALOG_SERVO_HAS_UART
   UsartInit();
+#endif
+#ifdef ANALOG_SERVO_MONITOR_UART
+  MonitorUartInit();   /* second, dedicated telemetry transport -- runs
+                           alongside composite USB, not instead of it */
 #endif
 
   sPositionTargetAccum = EncoderGetPositionCounts();

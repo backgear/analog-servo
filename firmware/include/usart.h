@@ -26,4 +26,17 @@ void UsartInit(void);
  * here: low-rate CLI traffic, not a timing-critical path. */
 void UsartTransmit(const uint8_t *data, uint16_t len);
 
+#ifdef ANALOG_SERVO_MONITOR_UART
+/* Monitor telemetry's own dedicated UART -- USART1, PA9, TX-only,
+ * MONITOR_UART_BAUD_RATE (see platformio.ini and
+ * docs/monitor-protocol.md's dedicated-UART section). A SEPARATE
+ * peripheral from hUart1/USART2 above, so the CLI stays at a normal,
+ * any-cheap-adapter-friendly 115200 regardless of whatever rate telemetry
+ * needs (20 B * 1000 Hz = 20 kB/s doesn't fit in 115200 baud's
+ * ~11.5 kB/s at all). This transport runs ALONGSIDE composite USB, not
+ * instead of it -- see Monitor.c's TransmitFrame(). */
+void MonitorUartInit(void);
+void MonitorUartTransmit(const uint8_t *data, uint16_t len);
+#endif
+
 #endif /* USART_H */

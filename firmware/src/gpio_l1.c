@@ -105,6 +105,18 @@ void GpioInit(void) {
   g.Pin       = UART_RX_PIN;
   HAL_GPIO_Init(UART_RX_GPIO_PORT, &g);
 
+#ifdef ANALOG_SERVO_MONITOR_UART
+  /* Monitor telemetry's dedicated UART (USART1, PA9): TX-only AF push-pull,
+   * no pull needed -- same AF-config shape as UART_TX_PIN above, just a
+   * different peripheral/AF number. See usart.h/Monitor.c. */
+  g.Mode      = GPIO_MODE_AF_PP;
+  g.Pull      = GPIO_NOPULL;
+  g.Speed     = GPIO_SPEED_FREQ_HIGH;
+  g.Alternate = GPIO_AF7_USART1;
+  g.Pin       = MONITOR_UART_TX_PIN;
+  HAL_GPIO_Init(MONITOR_UART_TX_GPIO_PORT, &g);
+#endif
+
   /* Fault output: open-drain, active-low, released at boot. */
   g.Mode  = GPIO_MODE_OUTPUT_OD;
   g.Pull  = GPIO_NOPULL;
