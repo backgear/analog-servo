@@ -56,6 +56,16 @@ static inline int MotionF64LessEqual(double a, double b) {
     if (ma > UINT64_C(0x7ff0000000000000) || mb > UINT64_C(0x7ff0000000000000)) return 0;
     return (ma | mb) == 0 || MotionF64Key(aa) <= MotionF64Key(bb);
 }
+/* Match isfinite(x) && !(x <= lo) && !(hi <= x), including unordered
+ * bounds. Nonnegative finite bounds need only two raw-word comparisons:
+ * negative/nonfinite candidates sort beyond hi and are rejected too. */
+static inline int MotionF64FiniteInside(double x, double lo, double hi) {
+    uint64_t xx = MotionF64Bits(x), ll = MotionF64Bits(lo), hh = MotionF64Bits(hi);
+    if ((uint32_t)(ll >> 32) < 0x7ff00000U &&
+        (uint32_t)(hh >> 32) < 0x7ff00000U)
+        return ll < xx && xx < hh;
+    return MotionF64IsFinite(x) && !MotionF64LessEqual(x, lo) && !MotionF64LessEqual(hi, x);
+}
 static inline int MotionF64Equal(double a, double b) {
     uint64_t aa = MotionF64Bits(a), bb = MotionF64Bits(b);
     uint64_t ma = aa & UINT64_C(0x7fffffffffffffff);

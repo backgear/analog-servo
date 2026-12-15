@@ -153,9 +153,11 @@ A generic wrapper would impose checks at the position and velocity sites
 that often need the full adder.
 The standard library already has zero, equal-magnitude, and large-gap paths.
 
-If continuing, try eliminating terms known to be zero from phase metadata
-before computing them. That could remove multiplications/divisions as well as
-additions, rather than re-detecting zero after every operation. Preserve signed
-zeros, finite/error behavior, expression grouping, and the existing audits.
+The [zero-integration implementation](root-zero-integration.md) skips products
+and divisions with zero acceleration or jerk coefficients before evaluating
+them. It preserves signed zeros and keeps all six additions and their original
+grouping. That removes more work than re-detecting cancellation after the
+products have already been computed.
+
 The operand data does not by itself justify a fused low-precision sum; that
 would still need both an error budget and a measured cost advantage.

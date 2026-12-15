@@ -105,17 +105,33 @@ it does not infer representability from rounded decimal output. Tracing is
 host-only and cannot be enabled accidentally in a timed QEMU build.
 
 The capture also writes `audit.tsv` and fails if a plan or its existing audit
-fails. No arithmetic replacement is enabled: the production planner retains
-ordinary binary64 addition. For distributions and measured shortcut costs, see
-[`benchmarks/append-operand-paths.md`](../../benchmarks/append-operand-paths.md).
+fails. Repeat `--define NAME=INTEGER` to capture an A/B variant, just as with the
+timed runner. The planner retains ordinary binary64 addition; its zero-term
+optimization skips only products/divisions with zero coefficients. Check the
+actual private integrator against the original equations with:
+
+```sh
+perl tools/motion_bench/check_zero_integration.pl
+```
+
+See [`benchmarks/append-operand-paths.md`](../../benchmarks/append-operand-paths.md)
+for distributions, and
+[`benchmarks/root-zero-integration.md`](../../benchmarks/root-zero-integration.md)
+for the root/integration changes. Shared limit-derived values and their costs
+are documented in [`benchmarks/plan-constants.md`](../../benchmarks/plan-constants.md).
+No `x/a` to `x*(1/a)` substitution is enabled by that optimization.
 
 ## Compare complete runs
 
 The planner defaults to bit-based classification, weak-sign predicates, root
-zero testing, and ordered comparisons. For a conventional-predicate A/B build,
-set `MOTION_BIT_CLASSIFY`, `MOTION_BIT_WEAK_SIGN`, `MOTION_BIT_ROOT_ZERO`, and
-`MOTION_BIT_COMPARE` to `0` using four `--define` arguments. Keep the workload,
-compiler, and harness snapshot fixed. The ordering helpers preserve unordered
+zero testing, ordered comparisons, fused next-step checks, zero-coefficient
+integration, and shared per-plan constants. To isolate the older predicate
+comparison, disable `MOTION_FUSED_NEXT_STEP`, `MOTION_ZERO_INTEGRATE`, and
+`MOTION_PLAN_CONSTANTS` in both builds. For its
+conventional-predicate side, also set `MOTION_BIT_CLASSIFY`,
+`MOTION_BIT_WEAK_SIGN`, `MOTION_BIT_ROOT_ZERO`, and `MOTION_BIT_COMPARE` to `0`
+using `--define` arguments. Keep the workload, compiler, and harness snapshot
+fixed. The ordering helpers preserve unordered
 NaN results, infinity ordering, and signed-zero equality; they do not reproduce
 signaling-NaN exception flags. They are not bench-validated.
 
@@ -126,8 +142,10 @@ perl tools/motion_bench/compare_runs.pl --record /tmp/comparison.json \
   /tmp/before-build /tmp/after-build
 ```
 
-It requires complete optimized-only workloads with matching case order,
-sample counts, output digests, harness sources, and workload-driver hash.
+By default it requires complete optimized-only workloads. `--allow-subset`
+permits matching selected-case runs and labels their totals as partial. Both
+modes require matching case order, sample counts, output digests, harness
+sources, and workload-driver hash.
 Per-case flash wait states must also match. It reports both cycle reduction
 and speedup (`before / after`), rather than adding percentages from individual
 helpers. The optional JSON record retains manifests and result summaries;
@@ -139,4 +157,5 @@ checkout; project workload checks run with:
 
 ```sh
 python3 -m unittest discover -s tools -p test_motion_bench.py -v
+perl tools/test_compare_motion_runs.pl
 ```

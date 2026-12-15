@@ -6,9 +6,9 @@ use JSON::PP;
 use Digest::SHA qw(sha256_hex);
 use Getopt::Long qw(GetOptions);
 
-my $record;
-GetOptions('record=s' => \$record) or die "invalid options\n";
-@ARGV == 2 or die "usage: perl $0 [--record FILE.json] BEFORE_DIRECTORY AFTER_DIRECTORY\n";
+my ($record, $allow_subset);
+GetOptions('record=s' => \$record, 'allow-subset' => \$allow_subset) or die "invalid options\n";
+@ARGV == 2 or die "usage: perl $0 [--allow-subset] [--record FILE.json] BEFORE_DIRECTORY AFTER_DIRECTORY\n";
 my $json = JSON::PP->new->canonical;
 
 sub load_json {
@@ -23,7 +23,7 @@ my (@runs, @counts, @manifest_hashes);
 for my $directory (@ARGV) {
     my ($manifest, $manifest_text) = load_json("$directory/manifest.json");
     my ($groups, $text) = load_json("$directory/motion.json");
-    $manifest->{full_workload} or die "$directory: not a full workload\n";
+    $manifest->{full_workload} || $allow_subset or die "$directory: not a full workload\n";
     $manifest->{json_sha256} eq sha256_hex($text)
         or die "$directory: counts do not match manifest\n";
     $json->encode($manifest->{solvers}) eq '["candidate"]'
@@ -32,7 +32,7 @@ for my $directory (@ARGV) {
     push @runs, $manifest;
     push @counts, $groups;
 }
-for my $field (qw(case_names case_indices samples digests harness_sources bench_sha256)) {
+for my $field (qw(full_workload cases case_names case_indices samples digests harness_sources bench_sha256)) {
     $json->encode($runs[0]{$field}) eq $json->encode($runs[1]{$field})
         or die "runs differ in $field\n";
 }
@@ -41,6 +41,7 @@ my $workload_header = 'test/support/MotionBenchCases.h';
 $runs[0]{sources}{$workload_header} eq $runs[1]{sources}{$workload_header}
     or die "runs use different shared workload definitions\n";
 
+print "Scope: selected cases only; not a full-workload result\n\n" unless $runs[0]{full_workload};
 printf "| Case | Before cycles/sample | After cycles/sample | Reduction |\n";
 printf "|---|---:|---:|---:|\n";
 my ($before_total, $after_total, $before_insns, $after_insns, $samples) = (0, 0, 0, 0, 0);

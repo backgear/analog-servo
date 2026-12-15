@@ -169,7 +169,11 @@ leaving the published full-workload report untouched:
 
 ```sh
 python3 tools/motion_bench/run.py --case random-moving \
-  --build /tmp/new-softdouble-before --jobs 1
+  --build /tmp/new-softdouble-before --jobs 1 \
+  --define MOTION_BIT_CLASSIFY=0 --define MOTION_BIT_WEAK_SIGN=0 \
+  --define MOTION_BIT_ROOT_ZERO=0 --define MOTION_BIT_COMPARE=0 \
+  --define MOTION_FUSED_NEXT_STEP=0 --define MOTION_ZERO_INTEGRATE=0 \
+  --define MOTION_PLAN_CONSTANTS=0
 
 # Point --ittybench at the before run's source/ittybench directory to freeze
 # the same harness version while the external checkout is being improved.
@@ -178,9 +182,14 @@ python3 tools/motion_bench/run.py --case random-moving \
   --ittybench /tmp/new-softdouble-before/run-REPLACE/source/ittybench \
   --define MOTION_BIT_CLASSIFY=1 \
   --define MOTION_BIT_WEAK_SIGN=1 \
-  --define MOTION_BIT_ROOT_ZERO=1
+  --define MOTION_BIT_ROOT_ZERO=1 --define MOTION_BIT_COMPARE=0 \
+  --define MOTION_FUSED_NEXT_STEP=0 --define MOTION_ZERO_INTEGRATE=0 \
+  --define MOTION_PLAN_CONSTANTS=0
 ```
 
+These commands disable ordered bit comparisons and the newer root-step,
+zero-integration, and shared-constant optimizations to isolate the three initial
+probes.
 Repeat with `--case inside-stop-distance` for the second measured workload.
 The default runner still measures the optimized planner only; none of these
 switches selects the frozen original solver.

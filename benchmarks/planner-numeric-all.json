@@ -1,0 +1,1531 @@
+{
+   "after_cycles" : 172287476,
+   "after_instructions" : 117914069,
+   "before_cycles" : 195389513,
+   "before_instructions" : 136866358,
+   "builds" : {
+      "after" : {
+         "groups" : {
+            "inherited-acceleration-candidate" : {
+               "cycles" : {
+                  "max_hi" : 55560,
+                  "mean_est" : 52042,
+                  "mean_flash_stall" : 3627,
+                  "mean_hi" : 55560,
+                  "mean_lo" : 45558,
+                  "min_lo" : 45558,
+                  "ws" : 1
+               },
+               "max" : 36070,
+               "mean" : 36070,
+               "min" : 36070,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 364800,
+                  "ChangeVelocity" : 51968,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 52224,
+                  "MotionF64LessEqual" : 236544,
+                  "MotionSampleInRange" : 138240,
+                  "MotionSqrt" : 132608,
+                  "Plan" : 302848,
+                  "TransitionTime" : 71168,
+                  "__aeabi_dadd" : 1763840,
+                  "__divdf3" : 4267520,
+                  "__muldf3" : 1408000
+               }
+            },
+            "inherited-deceleration-candidate" : {
+               "cycles" : {
+                  "max_hi" : 50964,
+                  "mean_est" : 47723,
+                  "mean_flash_stall" : 3319,
+                  "mean_hi" : 50964,
+                  "mean_lo" : 41830,
+                  "min_lo" : 41830,
+                  "ws" : 1
+               },
+               "max" : 33054,
+               "mean" : 33054,
+               "min" : 33054,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 363008,
+                  "ChangeVelocity" : 51968,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 52224,
+                  "MotionF64LessEqual" : 214016,
+                  "MotionSampleInRange" : 138240,
+                  "MotionSqrt" : 113664,
+                  "Plan" : 250368,
+                  "TransitionTime" : 70912,
+                  "__aeabi_dadd" : 1553408,
+                  "__divdf3" : 3975168,
+                  "__muldf3" : 1256192
+               }
+            },
+            "inside-stop-distance-candidate" : {
+               "cycles" : {
+                  "max_hi" : 43320,
+                  "mean_est" : 40592,
+                  "mean_flash_stall" : 2762,
+                  "mean_hi" : 43320,
+                  "mean_lo" : 35723,
+                  "min_lo" : 35723,
+                  "ws" : 1
+               },
+               "max" : 28243,
+               "mean" : 28243,
+               "min" : 28243,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 394240,
+                  "ChangeVelocity" : 76800,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 56320,
+                  "MotionF64LessEqual" : 112640,
+                  "MotionSampleInRange" : 147456,
+                  "MotionSqrt" : 94720,
+                  "Plan" : 72960,
+                  "TransitionTime" : 56064,
+                  "__aeabi_dadd" : 1029120,
+                  "__divdf3" : 3681280,
+                  "__muldf3" : 984064
+               }
+            },
+            "jerk-disabled-candidate" : {
+               "cycles" : {
+                  "max_hi" : 17059,
+                  "mean_est" : 15719,
+                  "mean_flash_stall" : 1197,
+                  "mean_hi" : 17059,
+                  "mean_lo" : 13934,
+                  "min_lo" : 13934,
+                  "ws" : 1
+               },
+               "max" : 10736,
+               "mean" : 10736,
+               "min" : 10736,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 141824,
+                  "ChangeVelocity" : 32256,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 39168,
+                  "MotionF64Less" : 33792,
+                  "MotionSampleInRange" : 64512,
+                  "MotionSqrt" : 18944,
+                  "Plan" : 59648,
+                  "TransitionTime" : 42752,
+                  "__aeabi_dadd" : 369152,
+                  "__divdf3" : 1324544,
+                  "__muldf3" : 289024
+               }
+            },
+            "large-offset-candidate" : {
+               "cycles" : {
+                  "max_hi" : 28956,
+                  "mean_est" : 26930,
+                  "mean_flash_stall" : 1914,
+                  "mean_hi" : 28956,
+                  "mean_lo" : 23712,
+                  "min_lo" : 23712,
+                  "ws" : 1
+               },
+               "max" : 18620,
+               "mean" : 18620,
+               "min" : 18620,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 222208,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 65536,
+                  "TransitionTime" : 50176,
+                  "__aeabi_dadd" : 514304,
+                  "__divdf3" : 2505216,
+                  "__muldf3" : 625152
+               }
+            },
+            "long-cruise-candidate" : {
+               "cycles" : {
+                  "max_hi" : 23613,
+                  "mean_est" : 21888,
+                  "mean_flash_stall" : 1636,
+                  "mean_hi" : 23613,
+                  "mean_lo" : 19353,
+                  "min_lo" : 19353,
+                  "ws" : 1
+               },
+               "max" : 14243,
+               "mean" : 14243,
+               "min" : 14243,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 350464,
+                  "ChangeVelocity" : 54272,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 26112,
+                  "MotionF64Less" : 28672,
+                  "MotionF64LessEqual" : 56320,
+                  "MotionSampleInRange" : 138240,
+                  "Plan" : 48128,
+                  "TransitionTime" : 29184,
+                  "__aeabi_dadd" : 571904,
+                  "__divdf3" : 1470464,
+                  "__muldf3" : 529152
+               }
+            },
+            "lowered-limits-candidate" : {
+               "cycles" : {
+                  "max_hi" : 36711,
+                  "mean_est" : 34216,
+                  "mean_flash_stall" : 2429,
+                  "mean_hi" : 36711,
+                  "mean_lo" : 30232,
+                  "min_lo" : 30232,
+                  "ws" : 1
+               },
+               "max" : 21559,
+               "mean" : 21559,
+               "min" : 21559,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 712192,
+                  "ChangeVelocity" : 108544,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 22528,
+                  "MotionF64LessEqual" : 78848,
+                  "MotionSampleInRange" : 267264,
+                  "Plan" : 60928,
+                  "__aeabi_dadd" : 1168896,
+                  "__divdf3" : 1639936,
+                  "__muldf3" : 1037056,
+                  "__nedf2" : 28672,
+                  "fmax" : 21504
+               }
+            },
+            "moving-1000-candidate" : {
+               "cycles" : {
+                  "max_hi" : 55902,
+                  "mean_est" : 52207,
+                  "mean_flash_stall" : 3775,
+                  "mean_hi" : 55902,
+                  "mean_lo" : 45585,
+                  "min_lo" : 45585,
+                  "ws" : 1
+               },
+               "max" : 35354,
+               "mean" : 35354,
+               "min" : 35354,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 352768,
+                  "ChangeVelocity" : 54272,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 52224,
+                  "MotionF64LessEqual" : 281600,
+                  "MotionSampleInRange" : 138240,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 361472,
+                  "TransitionTime" : 70656,
+                  "__aeabi_dadd" : 1955840,
+                  "__divdf3" : 3677696,
+                  "__muldf3" : 1544704
+               }
+            },
+            "moving-500-candidate" : {
+               "cycles" : {
+                  "max_hi" : 51814,
+                  "mean_est" : 48435,
+                  "mean_flash_stall" : 3410,
+                  "mean_hi" : 51814,
+                  "mean_lo" : 42392,
+                  "min_lo" : 42392,
+                  "ws" : 1
+               },
+               "max" : 33307,
+               "mean" : 33307,
+               "min" : 33307,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 308736,
+                  "ChangeVelocity" : 51968,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 52224,
+                  "MotionF64LessEqual" : 247808,
+                  "MotionSampleInRange" : 119808,
+                  "MotionSqrt" : 113664,
+                  "Plan" : 298752,
+                  "TransitionTime" : 70912,
+                  "__aeabi_dadd" : 1619456,
+                  "__divdf3" : 3803136,
+                  "__muldf3" : 1358080
+               }
+            },
+            "moving-near-stop-candidate" : {
+               "cycles" : {
+                  "max_hi" : 59460,
+                  "mean_est" : 55395,
+                  "mean_flash_stall" : 3924,
+                  "mean_hi" : 59460,
+                  "mean_lo" : 48350,
+                  "min_lo" : 48350,
+                  "ws" : 1
+               },
+               "max" : 37929,
+               "mean" : 37929,
+               "min" : 37929,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 266496,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 100352,
+                  "MotionF64LessEqual" : 259072,
+                  "MotionReciprocalSqrt" : 121344,
+                  "MotionSampleInRange" : 101376,
+                  "MotionSqrt" : 151552,
+                  "Plan" : 339456,
+                  "TransitionTime" : 71168,
+                  "__aeabi_dadd" : 1728768,
+                  "__divdf3" : 4244992,
+                  "__muldf3" : 1743360
+               }
+            },
+            "pause-candidate" : {
+               "cycles" : {
+                  "max_hi" : 19405,
+                  "mean_est" : 17901,
+                  "mean_flash_stall" : 1298,
+                  "mean_hi" : 19405,
+                  "mean_lo" : 15831,
+                  "min_lo" : 15831,
+                  "ws" : 1
+               },
+               "max" : 12507,
+               "mean" : 12507,
+               "min" : 12507,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 180480,
+                  "ChangeVelocity" : 24832,
+                  "CheckTime.isra.1" : 32768,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 14336,
+                  "MotionF64Less" : 22528,
+                  "MotionSampleInRange" : 73728,
+                  "MotionSqrt" : 37888,
+                  "Plan" : 25856,
+                  "__aeabi_dadd" : 436224,
+                  "__divdf3" : 1616384,
+                  "__muldf3" : 424960
+               }
+            },
+            "random-moving-candidate" : {
+               "cycles" : {
+                  "max_hi" : 57200,
+                  "mean_est" : 33785.234375,
+                  "mean_flash_stall" : 2321.6796875,
+                  "mean_hi" : 36116.16796875,
+                  "mean_lo" : 29823.32421875,
+                  "min_lo" : 10108,
+                  "ws" : 1
+               },
+               "max" : 37718,
+               "mean" : 22972.96484375,
+               "min" : 7348,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 479832,
+                  "ChangeVelocity" : 74880,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 40568,
+                  "MotionF64LessEqual" : 66572,
+                  "MotionSampleInRange" : 184239,
+                  "MotionSqrt" : 46801,
+                  "Plan" : 59222,
+                  "TransitionTime" : 25987,
+                  "__aeabi_dadd" : 964132,
+                  "__divdf3" : 2706645,
+                  "__muldf3" : 832897
+               }
+            },
+            "random-short-retarget-candidate" : {
+               "cycles" : {
+                  "max_hi" : 71591,
+                  "mean_est" : 55986.71875,
+                  "mean_flash_stall" : 4064.27734375,
+                  "mean_hi" : 59871.3359375,
+                  "mean_lo" : 48963.90234375,
+                  "min_lo" : 39532,
+                  "ws" : 1
+               },
+               "max" : 46290,
+               "mean" : 38408.8671875,
+               "min" : 31110,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 363918,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 63189,
+                  "LegDistance" : 52224,
+                  "MotionF64LessEqual" : 257048,
+                  "MotionSampleInRange" : 138456,
+                  "MotionSqrt" : 124375,
+                  "Plan" : 324612,
+                  "TransitionTime" : 70948,
+                  "__aeabi_dadd" : 1890190,
+                  "__divdf3" : 4372449,
+                  "__muldf3" : 1632175
+               }
+            },
+            "rest-1-candidate" : {
+               "cycles" : {
+                  "max_hi" : 28812,
+                  "mean_est" : 26798,
+                  "mean_flash_stall" : 1895,
+                  "mean_hi" : 28812,
+                  "mean_lo" : 23604,
+                  "min_lo" : 23604,
+                  "ws" : 1
+               },
+               "max" : 18537,
+               "mean" : 18537,
+               "min" : 18537,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 222208,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 65536,
+                  "TransitionTime" : 50176,
+                  "__aeabi_dadd" : 493056,
+                  "__divdf3" : 2505216,
+                  "__muldf3" : 625152
+               }
+            },
+            "rest-100-candidate" : {
+               "cycles" : {
+                  "max_hi" : 28858,
+                  "mean_est" : 26857,
+                  "mean_flash_stall" : 1880,
+                  "mean_hi" : 28858,
+                  "mean_lo" : 23668,
+                  "min_lo" : 23668,
+                  "ws" : 1
+               },
+               "max" : 18634,
+               "mean" : 18634,
+               "min" : 18634,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 222208,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 65536,
+                  "TransitionTime" : 50176,
+                  "__aeabi_dadd" : 501760,
+                  "__divdf3" : 2499072,
+                  "__muldf3" : 647424
+               }
+            },
+            "rest-1000-candidate" : {
+               "cycles" : {
+                  "max_hi" : 33741,
+                  "mean_est" : 31504,
+                  "mean_flash_stall" : 2246,
+                  "mean_hi" : 33741,
+                  "mean_lo" : 27743,
+                  "min_lo" : 27743,
+                  "ws" : 1
+               },
+               "max" : 21538,
+               "mean" : 21538,
+               "min" : 21538,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 327680,
+                  "ChangeVelocity" : 54272,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 39168,
+                  "MotionF64Less" : 51200,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 129024,
+                  "Plan" : 70912,
+                  "TransitionTime" : 49664,
+                  "__aeabi_dadd" : 847616,
+                  "__divdf3" : 2647552,
+                  "__muldf3" : 748032
+               }
+            },
+            "rest-accel-boundary-candidate" : {
+               "cycles" : {
+                  "max_hi" : 28797,
+                  "mean_est" : 26783,
+                  "mean_flash_stall" : 1894,
+                  "mean_hi" : 28797,
+                  "mean_lo" : 23589,
+                  "min_lo" : 23589,
+                  "ws" : 1
+               },
+               "max" : 18523,
+               "mean" : 18523,
+               "min" : 18523,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 222208,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 65536,
+                  "TransitionTime" : 50176,
+                  "__aeabi_dadd" : 487424,
+                  "__divdf3" : 2501120,
+                  "__muldf3" : 631296
+               }
+            },
+            "reverse-candidate" : {
+               "cycles" : {
+                  "max_hi" : 46053,
+                  "mean_est" : 43219,
+                  "mean_flash_stall" : 2859,
+                  "mean_hi" : 46053,
+                  "mean_lo" : 38062,
+                  "min_lo" : 38062,
+                  "ws" : 1
+               },
+               "max" : 30392,
+               "mean" : 30392,
+               "min" : 30392,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 444672,
+                  "ChangeVelocity" : 74496,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64Less" : 45056,
+                  "MotionF64LessEqual" : 101376,
+                  "MotionSampleInRange" : 166656,
+                  "MotionSqrt" : 113664,
+                  "Plan" : 75264,
+                  "__aeabi_dadd" : 1063680,
+                  "__divdf3" : 4120064,
+                  "__muldf3" : 1036032
+               }
+            },
+            "velocity-transition-candidate" : {
+               "cycles" : {
+                  "max_hi" : 16373,
+                  "mean_est" : 15017,
+                  "mean_flash_stall" : 1160,
+                  "mean_hi" : 16373,
+                  "mean_lo" : 13306,
+                  "min_lo" : 13306,
+                  "ws" : 1
+               },
+               "max" : 9974,
+               "mean" : 9974,
+               "min" : 9974,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 214272,
+                  "ChangeVelocity" : 27136,
+                  "CheckTime.isra.1" : 26368,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 11264,
+                  "MotionF64LessEqual" : 11264,
+                  "MotionSampleInRange" : 92416,
+                  "Plan" : 30976,
+                  "__aeabi_dadd" : 390656,
+                  "__divdf3" : 1036288,
+                  "__muldf3" : 373760,
+                  "__nedf2" : 21504
+               }
+            }
+         },
+         "manifest" : {
+            "artifacts" : {
+               "inherited-acceleration" : {
+                  "elf" : "6962d0e853a5beb775afda0e0fb6f5e0c0566cf4856acc5bc7a1f1a5b3557b7b",
+                  "html" : "291c6a409c5807eb5ed47565de1f8850ccd184c03a40377d81b720f7659d5a88",
+                  "json" : "e09c92032e1c64cc384b65f29b40efd2cd07d91531598730a7e6b316019c514a",
+                  "pcs" : "c265951a9b574b54be2fb2d34e214990b7f1920d1468d69388e08507f72d8bd7"
+               },
+               "inherited-deceleration" : {
+                  "elf" : "969a75bb6e3562b450d1a40b9f5a7f70fd5de6f0e922e7864af077a4e4436051",
+                  "html" : "5ea85211d9658293ca2bbee4afc03e0082b3544ca33d22e02833bf1f812c1d1a",
+                  "json" : "0d6324c5b0ee81da9084ca8da0c2a444f2bd86341189ba68585b8bd901a7ec20",
+                  "pcs" : "0d80a24237c928c4c42f9c6035f0d7da3f2667a82e535d9591c7f5af5b4886b2"
+               },
+               "inside-stop-distance" : {
+                  "elf" : "a91a3ce7a476cf99d2e7dfb0f1e27befa89e92c080cfe4c3fcbc47dfee3b7b22",
+                  "html" : "9f899b503a1b4656e486aa90b74988744a70087c025f3a1e8afc6fdb7aff2631",
+                  "json" : "612ead099df554aa7a6820c03afb054e12ddeeced560b1de4ad9a302c0e3bc9b",
+                  "pcs" : "bbe5f06fa1f5610a2c126380b7d08a4fa995b050321094c65f91dabdee99f962"
+               },
+               "jerk-disabled" : {
+                  "elf" : "db806637cb6e970bda89f18cd2aef5cdf889b5ddce1362b35fce27425b131977",
+                  "html" : "4246a39a872b845b79cfd099e41f8c7fe82d7c6e454915ecacd96c7e6b09d46d",
+                  "json" : "7f82b53718b6208cecd74bffc615efb91c6cad32867e18ca54f594201b751d2f",
+                  "pcs" : "704adab0b0f409cbb994db7ac3f1a5484cfd4ee23c7f101dd8c7093f27e7c0a1"
+               },
+               "large-offset" : {
+                  "elf" : "29e6f74d8aa103c2ff29cdb856d80a61a7492f2c93564bb42a0cfb6ffe53681a",
+                  "html" : "004aa03c384220947c64e8f78626761765a7471e875c40cc5ae97fca10ff70a6",
+                  "json" : "36c2111fff5aa5973e58b0a0c0ebe9f3a8d28ec179020e5421c5b43df25fda0a",
+                  "pcs" : "7cb6565d6c2e1d2eb2fc66c35509758411acec2c9d929fc028492fec67980819"
+               },
+               "long-cruise" : {
+                  "elf" : "8de87bee8701fcf021da2e26915ecb19872a383098c08214214a0aed49ea8d62",
+                  "html" : "284ef725778d133780316459991c8c84454e19e136ff9c9dab614b03feb5c8fd",
+                  "json" : "d8414e03f3b6834aa5120da7843fd1b42b578e8302a841625e179e3b36506e46",
+                  "pcs" : "dcdcaa7363ae25787137913e1911a180f9878fbc8b778c2c04ef7ecfae4a5283"
+               },
+               "lowered-limits" : {
+                  "elf" : "f5b87371bf2da8fe88494898e75a881eac0a8021b4da3793e40ab61bfeb593b6",
+                  "html" : "8e43eb3dfd7a7971d31c7623a4fb1f676134b50e6049f56344faead068a6ca61",
+                  "json" : "c1f8e482fad22f635e84a5b0d0ae2a27849b4236bd5b259587eb56d56c087b78",
+                  "pcs" : "ca2dd1cdac83d170220e7419b16afc2e00acac17ae908e4bccbbbbbb61cd2c93"
+               },
+               "moving-1000" : {
+                  "elf" : "2a6f8c99cb818313dd82956ceac3ca59da197b51f395d66b1531466401673987",
+                  "html" : "9b8659bae643eb9c5237623650aa1b302395d9cf0839936d0491370f8d5601ca",
+                  "json" : "75583b1f67908196863119a529b21c3f1104cf41bffab617911094ee4d457585",
+                  "pcs" : "3360a45c7f7281507c2aa2e320adce5962693870c8df868ac009485e87d8a9c3"
+               },
+               "moving-500" : {
+                  "elf" : "6db560ef5724fd9bbf8f0b1e1ace611f8c6b5fcc2714eddebfb79463f1a4d21c",
+                  "html" : "71ab3dd0d894215210e63b5782fa5efb83910ef063faad55fd4c747ce58bc1ee",
+                  "json" : "624540dee715cf564f6632f81890a2cd7125f5901da11360e66a0d5c957a3612",
+                  "pcs" : "024b9562ab1c616f41e7938829464d1e7bf051b227da7272f85a3e7beb6cdce7"
+               },
+               "moving-near-stop" : {
+                  "elf" : "a16c26665c4c42337256628ca64acf124425e6cd70f6b9644a77396aa360f072",
+                  "html" : "345975e096a478dbf0c618c4173bf47c3ba1f5775d9eaa021498f28e9a546412",
+                  "json" : "32c72862bd981efe28237f8e3a3b33e750aada94fdd43762e74b5be1e69f4eb3",
+                  "pcs" : "51581a8b82928f5b490e23c330ef6ee2d33a296c7488bc7f0565d2bd36d092c0"
+               },
+               "pause" : {
+                  "elf" : "fc3764590ed8a2c7d0f09d5be9ce7940be0e63e30a79194207e0ca5c164e6059",
+                  "html" : "ec8d84940a35f923b169297f0e22425b83691326ffb10319e6a92139d9e553fe",
+                  "json" : "d7e72b21adce12bde10db57ecb323677da1eef893f05acfe2471bb8e3b590bb1",
+                  "pcs" : "8c0c208ce80aa801f497b17c10f50a86751c99f961a88cb3f13c98b618878ff8"
+               },
+               "random-moving" : {
+                  "elf" : "8d8a61429fd7d4b8dd8876100f03d758a2a799189487391fa775c40f431ef25c",
+                  "html" : "4d9539dd7ec839fc67b6fb6897eb677f2c092c6186f108ecd9af2e83763f0e1a",
+                  "json" : "a175f3985baf2adb1b2a12a2f56e19156a886a8aff4993bb2604f1f0a6976974",
+                  "pcs" : "f0288c1940f37c152d8f4324a53fc89fa4d110e7b36322d4725010a90f560ae4"
+               },
+               "random-short-retarget" : {
+                  "elf" : "79f3043ff12b22e74386c35d59c198e33b3845d50ed626f87cca8502125d4d20",
+                  "html" : "1330ecaf702b823aee9813c93a66fa2e2218cdc31fd4578211ab6bf338dc8838",
+                  "json" : "42f3851e529e4727776c077ec79fdd20fe2ce8a128f928362d39aa93d57449ca",
+                  "pcs" : "496d76b883e57378ad3f8a6fa60d377f84275314520b47a6fb18aee800448dc0"
+               },
+               "rest-1" : {
+                  "elf" : "bd46f99afe5808372468ae925eff1ea646fb9caf0c255a0f87072421b390f0e4",
+                  "html" : "7f47e6d057405387f2cbb46744afa98920bdc1ca2472b8a0a883a56ed0883058",
+                  "json" : "a9de4d959dd4af866fd19225baae5fd05e1bdef733b19f944815cde7603fce0c",
+                  "pcs" : "e1349200412a00b057b1e3e36d4b756cf2531f00bfcedb4652461f1c8e18fea4"
+               },
+               "rest-100" : {
+                  "elf" : "28bd03d0a4ff34d6d68c7acbd714bdc63a75dbf6328f61fa18cfec4afb528ffa",
+                  "html" : "318f63883447bc460a261d4da88ffdae64d38b6f020574eabf5b50aa02d61fd1",
+                  "json" : "a6bc89abc3e5819a9650fc4b4d8ba750820c4a38d8234de266e894ce5fbf4b39",
+                  "pcs" : "2fc558625d9a13c5d42ba9b2e05662a12e20dbac9e6b6de7ef5f658a689cca08"
+               },
+               "rest-1000" : {
+                  "elf" : "124dd71374b79c1b43ff6bb1695c6c1b868c08bd921b722c5a0289a765ffd2c1",
+                  "html" : "1e602f5cb92f406a2db5943c4f61ee51b5550a25e2af0243631e7251fee08053",
+                  "json" : "4d0bc49168331122f4a4fa4c531a833721b2a3f16fa5bcfde09a0fdac2e988bc",
+                  "pcs" : "571550c60800cb2ac70d50766651785fa11aa4c1a43496cb9f15071cd2620c76"
+               },
+               "rest-accel-boundary" : {
+                  "elf" : "44d674e52a9ba8ebabc5e90c1f3e56abcd3a8c419c0bab5297f3d9c4fbde70e7",
+                  "html" : "79c21d715cf66d9a51340ae673ae447150759267ceb2ea7fbfa8f0b860f96e6f",
+                  "json" : "3645d6a9f4a92ffbc2c21ac7af4bd4aae76179fd90181b850875b9a048b0f84d",
+                  "pcs" : "734dcdbebe8090805c321b96bea4d6785514deb0a4e7258d4bc186c965964980"
+               },
+               "reverse" : {
+                  "elf" : "37e147adf871b788461002e189299066e76dbd9de7321f93f282691163d97bca",
+                  "html" : "109fa7fdc7b456a9aaaad30f540e9f98d3f886c43f0755a7fccf6649eb727b3d",
+                  "json" : "f43a0aec050efde9a2b04f8e303916190d15376c975537637be64384612978bc",
+                  "pcs" : "14def20f10fed978363bcdd28ec2b8cf5c6c853681f47433513d0a61590aa956"
+               },
+               "velocity-transition" : {
+                  "elf" : "64d68dbc9f6c137e4ef703aabac65e4fdd865264535b4b3b6ba34685a7e8bb20",
+                  "html" : "29236a9dd30a43892644ffd79eed68ff9015541edeeff942bb029e955dd1f9d2",
+                  "json" : "eb89303654b8ae498639da91434ed33203bfa114886da9c0eb77a0e06f772cf5",
+                  "pcs" : "1806195b558774ce168ba540685d755d2535d538e95f1e24ceb5bb45f84d55fe"
+               }
+            },
+            "bench_sha256" : "9d124b486b05aece4940bdbd9a46635c650328d8c04379c0cb9dba1e778118e6",
+            "case_indices" : [
+               0,
+               1,
+               2,
+               3,
+               4,
+               5,
+               6,
+               7,
+               8,
+               9,
+               10,
+               11,
+               12,
+               13,
+               14,
+               15,
+               16,
+               17,
+               18
+            ],
+            "case_names" : [
+               "rest-1",
+               "rest-100",
+               "rest-1000",
+               "rest-accel-boundary",
+               "long-cruise",
+               "moving-500",
+               "moving-1000",
+               "moving-near-stop",
+               "inherited-acceleration",
+               "inherited-deceleration",
+               "reverse",
+               "inside-stop-distance",
+               "lowered-limits",
+               "large-offset",
+               "jerk-disabled",
+               "velocity-transition",
+               "pause",
+               "random-moving",
+               "random-short-retarget"
+            ],
+            "cases" : 19,
+            "defines" : [],
+            "digests" : [
+               1239433121
+            ],
+            "full_workload" : true,
+            "harness_sources" : {
+               "count.py" : "e540d193025b6a6da4b832f86bbbac9b435e16eabbadc62aa51fd534efa57229",
+               "counter_plugin.c" : "1ca1c8fdebc1b786751296a9bf2d4812dd0f437121d04651d2f57dff9d96ad84",
+               "env.sh" : "4a6fde71f60c16faf425debe59cfba20e582dd7d0acd3f618a58d0d67fd5e2e7",
+               "example.c" : "f2fb218535b19243458233d1c19867e7575b28ca53d0cae803443013cf8572f3",
+               "f411.py" : "875101a9ae2df35763db34d9e2689c5296057642551d8463a5cde1167de8a35d",
+               "flamegraph.py" : "40ed1b743c2677ad1883caf2d4675c110a3316c21ea388e86cb879d682460256",
+               "link.ld" : "9889b50222bda2f6bf978c871fd154edc081a70c1960ed0ac2022b9e614baca6",
+               "m7.py" : "a9f35c9d04ad35e4fe3d415a74127fa97233f4fda61f7598f95d0d88c49d11a1",
+               "report.py" : "2c604e5b126284c60538a692271ef2686123c63b65cc09a0355e69de2fd03c85",
+               "run.sh" : "f51412a642389b9b5761b26171bccf8dbb0587d867c59e4f0f431d1225ec57a3",
+               "run_fast.sh" : "2feddf4d3029e336cd80b9b37aba82bd82c540251f5cd0bbff5da46fe27140b6",
+               "selfcheck.c" : "a31eb6816043f7ff52d14cc2c3e6a8d314041f203ed5a422a592508078868513",
+               "start.c" : "fffa5af355dbb21cd2090a1fffa49fa8f10336037ae8775bf11a480359b3c287"
+            },
+            "ittybench" : "/tmp/softdouble-baseline/run-r6gqr3l2/source/ittybench",
+            "jobs" : 4,
+            "json_sha256" : "99cc88addbd661c436d5104d58bda9fdfedbb0d199f5df1f56375cc201d71bce",
+            "run_directory" : "/tmp/plan-constants-final/run-1s6_a33q",
+            "samples" : 256,
+            "solvers" : [
+               "candidate"
+            ],
+            "sources" : {
+               "include/IntSqrt.h" : "9d0b33bd7ca9ed3d7fd7d075e72ad2c0704014bb1c859e17c4e1b474c5596647",
+               "include/Motion.h" : "19a284dec5135ef271f2b57ad20503b18a0d64bf227eebd42ebbf72ef9492248",
+               "include/MotionDiagnostics.h" : "b97c5036e38d84ff5fe7ff22e662e254d5f5b4b10c795d027d4d809e783ea7fd",
+               "include/MotionProfile.h" : "ca043dfffc195293838cdc2382f854693648a3dee45efa417396f9e887d7b173",
+               "include/MotionRange.h" : "d1c7bfcaca491eb897aa449957e1d06aec872b97fed1aaf3ba83a070f3a42357",
+               "include/MotionRoots.h" : "66ec80b00cc800227b92c78e74d8935ce904b321b64b450987e35c7e3ef1d926",
+               "include/SoftDoublePredicates.h" : "38e135290e23397363d40adfc36403aaa93c007036bd156cf5343307acafafa8",
+               "src/IntSqrt.c" : "7f6b1d1b3736fe894b5c6a7b9d395fa5f2980fb340da1f882c1a076c0caa8583",
+               "src/MotionReference.c" : "11a592886a03d5225122137796f787cbc2a27e2d8e7bd0d88daadd65774603e7",
+               "src/MotionRoots.c" : "b5e27d29b36a93cebf3d30158c80a9d20aa11b22bc2a572071044cb99add3f37",
+               "test/support/MotionBaseline.c" : "3e08cfa3cca6598ba1ace934aab098d96cbf00ccc0daf1778c12ad271cde1db5",
+               "test/support/MotionBenchCases.h" : "9da088c5fe06ba9760b158bc9596524a7e8e9e30745f3a6dad4b19655cbac1df"
+            }
+         },
+         "manifest_sha256" : "933ca5ef4e3c30df22084aae74a2550176ecc6746eecf01abbaf6b46aff9b9f9"
+      },
+      "before" : {
+         "groups" : {
+            "inherited-acceleration-candidate" : {
+               "cycles" : {
+                  "max_hi" : 62909,
+                  "mean_est" : 59169,
+                  "mean_flash_stall" : 4140,
+                  "mean_hi" : 62909,
+                  "mean_lo" : 51874,
+                  "min_lo" : 51874,
+                  "ws" : 1
+               },
+               "max" : 41842,
+               "mean" : 41842,
+               "min" : 41842,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 362496,
+                  "ChangeVelocity" : 51456,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 50176,
+                  "MotionF64LessEqual" : 326656,
+                  "MotionSampleInRange" : 138240,
+                  "MotionSqrt" : 132608,
+                  "Plan" : 293888,
+                  "TransitionTime" : 84992,
+                  "__aeabi_dadd" : 1772800,
+                  "__divdf3" : 5460480,
+                  "__muldf3" : 1610240
+               }
+            },
+            "inherited-deceleration-candidate" : {
+               "cycles" : {
+                  "max_hi" : 58153,
+                  "mean_est" : 54695,
+                  "mean_flash_stall" : 3822,
+                  "mean_hi" : 58153,
+                  "mean_lo" : 48010,
+                  "min_lo" : 48010,
+                  "ws" : 1
+               },
+               "max" : 38755,
+               "mean" : 38755,
+               "min" : 38755,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 360960,
+                  "ChangeVelocity" : 51456,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 49152,
+                  "MotionF64LessEqual" : 281600,
+                  "MotionSampleInRange" : 138240,
+                  "MotionSqrt" : 113664,
+                  "Plan" : 243456,
+                  "TransitionTime" : 84992,
+                  "__aeabi_dadd" : 1564160,
+                  "__divdf3" : 5168128,
+                  "__muldf3" : 1458432
+               }
+            },
+            "inside-stop-distance-candidate" : {
+               "cycles" : {
+                  "max_hi" : 49604,
+                  "mean_est" : 46696,
+                  "mean_flash_stall" : 3181,
+                  "mean_hi" : 49604,
+                  "mean_lo" : 41131,
+                  "min_lo" : 41131,
+                  "ws" : 1
+               },
+               "max" : 33481,
+               "mean" : 33481,
+               "min" : 33481,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 386048,
+                  "ChangeVelocity" : 76288,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 56320,
+                  "MotionF64LessEqual" : 112640,
+                  "MotionSampleInRange" : 147456,
+                  "MotionSqrt" : 94720,
+                  "Plan" : 69376,
+                  "TransitionTime" : 68096,
+                  "__aeabi_dadd" : 1036288,
+                  "__divdf3" : 4867584,
+                  "__muldf3" : 1149696
+               }
+            },
+            "jerk-disabled-candidate" : {
+               "cycles" : {
+                  "max_hi" : 17944,
+                  "mean_est" : 16556,
+                  "mean_flash_stall" : 1348,
+                  "mean_hi" : 17944,
+                  "mean_lo" : 14659,
+                  "min_lo" : 14659,
+                  "ws" : 1
+               },
+               "max" : 11173,
+               "mean" : 11173,
+               "min" : 11173,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 153088,
+                  "ChangeVelocity" : 29184,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 36864,
+                  "MotionF64Less" : 33792,
+                  "MotionSampleInRange" : 64512,
+                  "MotionSqrt" : 18944,
+                  "Plan" : 56064,
+                  "TransitionTime" : 41216,
+                  "__aeabi_dadd" : 372736,
+                  "__divdf3" : 1344512,
+                  "__muldf3" : 376576
+               }
+            },
+            "large-offset-candidate" : {
+               "cycles" : {
+                  "max_hi" : 33432,
+                  "mean_est" : 31285,
+                  "mean_flash_stall" : 2199,
+                  "mean_hi" : 33432,
+                  "mean_lo" : 27576,
+                  "min_lo" : 27576,
+                  "ws" : 1
+               },
+               "max" : 22412,
+               "mean" : 22412,
+               "min" : 22412,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 214784,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 62464,
+                  "TransitionTime" : 59392,
+                  "__aeabi_dadd" : 517888,
+                  "__divdf3" : 3389952,
+                  "__muldf3" : 724224
+               }
+            },
+            "long-cruise-candidate" : {
+               "cycles" : {
+                  "max_hi" : 26876,
+                  "mean_est" : 25034,
+                  "mean_flash_stall" : 1966,
+                  "mean_hi" : 26876,
+                  "mean_lo" : 22120,
+                  "min_lo" : 22120,
+                  "ws" : 1
+               },
+               "max" : 16680,
+               "mean" : 16680,
+               "min" : 16680,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 354816,
+                  "ChangeVelocity" : 53248,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 24576,
+                  "MotionF64Less" : 28672,
+                  "MotionF64LessEqual" : 56320,
+                  "MotionSampleInRange" : 138240,
+                  "Plan" : 44800,
+                  "TransitionTime" : 33792,
+                  "__aeabi_dadd" : 579072,
+                  "__divdf3" : 1932800,
+                  "__muldf3" : 689664
+               }
+            },
+            "lowered-limits-candidate" : {
+               "cycles" : {
+                  "max_hi" : 42140,
+                  "mean_est" : 39445,
+                  "mean_flash_stall" : 3008,
+                  "mean_hi" : 42140,
+                  "mean_lo" : 34825,
+                  "min_lo" : 34825,
+                  "ws" : 1
+               },
+               "max" : 25605,
+               "mean" : 25605,
+               "min" : 25605,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 712192,
+                  "ChangeVelocity" : 106496,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 22528,
+                  "MotionF64LessEqual" : 78848,
+                  "MotionSampleInRange" : 267264,
+                  "Plan" : 57600,
+                  "TransitionTime" : 25600,
+                  "__aeabi_dadd" : 1183232,
+                  "__divdf3" : 2410496,
+                  "__muldf3" : 1300736,
+                  "__nedf2" : 28672
+               }
+            },
+            "moving-1000-candidate" : {
+               "cycles" : {
+                  "max_hi" : 63662,
+                  "mean_est" : 59726,
+                  "mean_flash_stall" : 4311,
+                  "mean_hi" : 63662,
+                  "mean_lo" : 52245,
+                  "min_lo" : 52245,
+                  "ws" : 1
+               },
+               "max" : 41352,
+               "mean" : 41352,
+               "min" : 41352,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 356864,
+                  "ChangeVelocity" : 53248,
+                  "CopyPlan" : 286208,
+                  "LegDistance" : 49152,
+                  "MotionF64LessEqual" : 394240,
+                  "MotionSampleInRange" : 138240,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 351232,
+                  "TransitionTime" : 84992,
+                  "__aeabi_dadd" : 1964800,
+                  "__divdf3" : 4877312,
+                  "__muldf3" : 1770496
+               }
+            },
+            "moving-500-candidate" : {
+               "cycles" : {
+                  "max_hi" : 59165,
+                  "mean_est" : 55562,
+                  "mean_flash_stall" : 3900,
+                  "mean_hi" : 59165,
+                  "mean_lo" : 48707,
+                  "min_lo" : 48707,
+                  "ws" : 1
+               },
+               "max" : 39086,
+               "mean" : 39086,
+               "min" : 39086,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 309760,
+                  "ChangeVelocity" : 51456,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 50176,
+                  "MotionF64LessEqual" : 337920,
+                  "MotionSampleInRange" : 119808,
+                  "MotionSqrt" : 113664,
+                  "Plan" : 289792,
+                  "TransitionTime" : 84992,
+                  "__aeabi_dadd" : 1626624,
+                  "__divdf3" : 4996096,
+                  "__muldf3" : 1560320
+               }
+            },
+            "moving-near-stop-candidate" : {
+               "cycles" : {
+                  "max_hi" : 66696,
+                  "mean_est" : 62416,
+                  "mean_flash_stall" : 4348,
+                  "mean_hi" : 66696,
+                  "mean_lo" : 54574,
+                  "min_lo" : 54574,
+                  "ws" : 1
+               },
+               "max" : 43656,
+               "mean" : 43656,
+               "min" : 43656,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 264192,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 100352,
+                  "MotionF64LessEqual" : 371712,
+                  "MotionReciprocalSqrt" : 121344,
+                  "MotionSampleInRange" : 101376,
+                  "MotionSqrt" : 151552,
+                  "Plan" : 329728,
+                  "TransitionTime" : 84992,
+                  "__aeabi_dadd" : 1734144,
+                  "__divdf3" : 5431296,
+                  "__muldf3" : 1922048
+               }
+            },
+            "pause-candidate" : {
+               "cycles" : {
+                  "max_hi" : 19463,
+                  "mean_est" : 17962,
+                  "mean_flash_stall" : 1347,
+                  "mean_hi" : 19463,
+                  "mean_lo" : 15881,
+                  "min_lo" : 15881,
+                  "ws" : 1
+               },
+               "max" : 12544,
+               "mean" : 12544,
+               "min" : 12544,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 173824,
+                  "ChangeVelocity" : 24832,
+                  "CheckTime.isra.1" : 32768,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 14336,
+                  "MotionF64Less" : 22528,
+                  "MotionSampleInRange" : 73728,
+                  "MotionSqrt" : 37888,
+                  "Plan" : 25088,
+                  "__aeabi_dadd" : 441600,
+                  "__divdf3" : 1616384,
+                  "__muldf3" : 441856
+               }
+            },
+            "random-moving-candidate" : {
+               "cycles" : {
+                  "max_hi" : 64720,
+                  "mean_est" : 37592.76171875,
+                  "mean_flash_stall" : 2707.44921875,
+                  "mean_hi" : 40061.484375,
+                  "mean_lo" : 33173.4296875,
+                  "min_lo" : 10828,
+                  "ws" : 1
+               },
+               "max" : 42720,
+               "mean" : 25981.58984375,
+               "min" : 7788,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 478092,
+                  "ChangeVelocity" : 73568,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 40568,
+                  "MotionF64LessEqual" : 67364,
+                  "MotionSampleInRange" : 184239,
+                  "MotionSqrt" : 46801,
+                  "Plan" : 55867,
+                  "TransitionTime" : 30941,
+                  "__aeabi_dadd" : 975339,
+                  "__divdf3" : 3299895,
+                  "__muldf3" : 1010298
+               }
+            },
+            "random-short-retarget-candidate" : {
+               "cycles" : {
+                  "max_hi" : 78890,
+                  "mean_est" : 63216.5234375,
+                  "mean_flash_stall" : 4645.47265625,
+                  "mean_hi" : 67330.0859375,
+                  "mean_lo" : 55373.3984375,
+                  "min_lo" : 45641,
+                  "ws" : 1
+               },
+               "max" : 51990,
+               "mean" : 44180.62109375,
+               "min" : 36706,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 361384,
+                  "ChangeVelocity" : 51232,
+                  "CopyPlan" : 286208,
+                  "IntSqrtNorm" : 63189,
+                  "MotionF64LessEqual" : 355520,
+                  "MotionSampleInRange" : 138456,
+                  "MotionSqrt" : 124375,
+                  "Plan" : 315271,
+                  "TransitionTime" : 84992,
+                  "__aeabi_dadd" : 1900382,
+                  "__divdf3" : 5562385,
+                  "__muldf3" : 1828111
+               }
+            },
+            "rest-1-candidate" : {
+               "cycles" : {
+                  "max_hi" : 33288,
+                  "mean_est" : 31153,
+                  "mean_flash_stall" : 2180,
+                  "mean_hi" : 33288,
+                  "mean_lo" : 27468,
+                  "min_lo" : 27468,
+                  "ws" : 1
+               },
+               "max" : 22329,
+               "mean" : 22329,
+               "min" : 22329,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 214784,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 62464,
+                  "TransitionTime" : 59392,
+                  "__aeabi_dadd" : 496640,
+                  "__divdf3" : 3389952,
+                  "__muldf3" : 724224
+               }
+            },
+            "rest-100-candidate" : {
+               "cycles" : {
+                  "max_hi" : 33334,
+                  "mean_est" : 31212,
+                  "mean_flash_stall" : 2165,
+                  "mean_hi" : 33334,
+                  "mean_lo" : 27532,
+                  "min_lo" : 27532,
+                  "ws" : 1
+               },
+               "max" : 22426,
+               "mean" : 22426,
+               "min" : 22426,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 214784,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 62464,
+                  "TransitionTime" : 59392,
+                  "__aeabi_dadd" : 505344,
+                  "__divdf3" : 3383808,
+                  "__muldf3" : 746496
+               }
+            },
+            "rest-1000-candidate" : {
+               "cycles" : {
+                  "max_hi" : 38722,
+                  "mean_est" : 36338,
+                  "mean_flash_stall" : 2612,
+                  "mean_hi" : 38722,
+                  "mean_lo" : 32023,
+                  "min_lo" : 32023,
+                  "ws" : 1
+               },
+               "max" : 25609,
+               "mean" : 25609,
+               "min" : 25609,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 326400,
+                  "ChangeVelocity" : 53248,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 51200,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 129024,
+                  "MotionSqrt" : 37888,
+                  "Plan" : 67840,
+                  "TransitionTime" : 59392,
+                  "__aeabi_dadd" : 856576,
+                  "__divdf3" : 3545600,
+                  "__muldf3" : 894208
+               }
+            },
+            "rest-accel-boundary-candidate" : {
+               "cycles" : {
+                  "max_hi" : 33273,
+                  "mean_est" : 31138,
+                  "mean_flash_stall" : 2179,
+                  "mean_hi" : 33273,
+                  "mean_lo" : 27453,
+                  "min_lo" : 27453,
+                  "ws" : 1
+               },
+               "max" : 22315,
+               "mean" : 22315,
+               "min" : 22315,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 214784,
+                  "ChangeVelocity" : 49664,
+                  "CopyPlan" : 286208,
+                  "MotionCbrt" : 44032,
+                  "MotionF64LessEqual" : 90112,
+                  "MotionSampleInRange" : 82944,
+                  "MotionSqrt" : 75776,
+                  "Plan" : 62464,
+                  "TransitionTime" : 59392,
+                  "__aeabi_dadd" : 491008,
+                  "__divdf3" : 3385856,
+                  "__muldf3" : 730368
+               }
+            },
+            "reverse-candidate" : {
+               "cycles" : {
+                  "max_hi" : 51732,
+                  "mean_est" : 48733,
+                  "mean_flash_stall" : 3267,
+                  "mean_hi" : 51732,
+                  "mean_lo" : 42943,
+                  "min_lo" : 42943,
+                  "ws" : 1
+               },
+               "max" : 35078,
+               "mean" : 35078,
+               "min" : 35078,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 435968,
+                  "ChangeVelocity" : 74496,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 45056,
+                  "MotionF64LessEqual" : 101376,
+                  "MotionSampleInRange" : 166656,
+                  "MotionSqrt" : 113664,
+                  "Plan" : 72448,
+                  "TransitionTime" : 51200,
+                  "__aeabi_dadd" : 1072640,
+                  "__divdf3" : 5158912,
+                  "__muldf3" : 1205504
+               }
+            },
+            "velocity-transition-candidate" : {
+               "cycles" : {
+                  "max_hi" : 16681,
+                  "mean_est" : 15311,
+                  "mean_flash_stall" : 1267,
+                  "mean_hi" : 16681,
+                  "mean_lo" : 13555,
+                  "min_lo" : 13555,
+                  "ws" : 1
+               },
+               "max" : 10129,
+               "mean" : 10129,
+               "min" : 10129,
+               "n" : 256,
+               "profile" : {
+                  "Append" : 209920,
+                  "ChangeVelocity" : 26624,
+                  "CheckTime.isra.1" : 26368,
+                  "CopyPlan" : 286208,
+                  "MotionF64Less" : 11264,
+                  "MotionF64LessEqual" : 11264,
+                  "MotionSampleInRange" : 92416,
+                  "Plan" : 30208,
+                  "__aeabi_dadd" : 394240,
+                  "__divdf3" : 1042944,
+                  "__muldf3" : 414208,
+                  "__nedf2" : 21504
+               }
+            }
+         },
+         "manifest" : {
+            "artifacts" : {
+               "inherited-acceleration" : {
+                  "elf" : "202d6355f201b7001bcf9f7a437714f702c3243a8524ff3f7a338fd29f5f4d14",
+                  "html" : "5b0fdddcd47f59234726b3c5bbf7dcc52ffbe2d6efa015e0f1b58eb2864445b7",
+                  "json" : "a19a1a17ed22496d1e983c7ffbd6d4d3efd7863122e3fc7ea26aaab6c052c9b2",
+                  "pcs" : "d0dad489c9acdcaefd6c4a8e60ec0b7867ab8b51c35709b0407c98f66a69e918"
+               },
+               "inherited-deceleration" : {
+                  "elf" : "b7abd1714caf67b98a4ae8c63a3f49e2625e94af99931ced2ff2ffc02861295d",
+                  "html" : "4af5fdc7206381e333194273d703752ff79bc5c27494608074137ac0c94505b0",
+                  "json" : "b6f7c8cff814d52fbf1750afc8ae4c398e485a082808364311518e1af702bf38",
+                  "pcs" : "3cd798519ec740038cfb5614585b73a24b8504706d771486c80faf7119b0fc8e"
+               },
+               "inside-stop-distance" : {
+                  "elf" : "f9553e45029e4fccbee1449811280269f8712335ede1195cff1aae13a0a79780",
+                  "html" : "76f52169b189c65380d98e16977795d6fb43eda90e8a587b0aaf0b8f98bef68b",
+                  "json" : "7bdac30979697e1793b82f60937ead2387aca779040af466ff022fdd02087c06",
+                  "pcs" : "ae0cd9e24c83c2225afde1877836ed5af19c6ab6213d1c2e75680e67fb4cb3da"
+               },
+               "jerk-disabled" : {
+                  "elf" : "c3d572fbd121d53250a4657979b9f2f41bfd265f45a99bf53f201b844bc9039e",
+                  "html" : "19c4708744e31b565ef34101b57051b05443e48437649de7875e421d5a3cc080",
+                  "json" : "c453a8829e11fa4818dc9f6ca4cb216b38ec2e5570925d40b245ea30a6c8a263",
+                  "pcs" : "f833fb8cadae91756b6626c1c0d537829a4c89973af3a087d996e8a3fd4f088f"
+               },
+               "large-offset" : {
+                  "elf" : "561e4cdad0890e200b6d7dfd4e4a4c28f629c009908611ba53f3f7255dc72715",
+                  "html" : "d1a8c09c4df58c686d6056839859bab4a3da2722005dd02be5673a74686ac44a",
+                  "json" : "e56eb7731a41de97ddd338b7bd04aa119818bb2e69a01daa45b4156a484f5248",
+                  "pcs" : "43581ff34186043a7fcfff366c5fe2456c985fce74063161e92a9a5100ab16c4"
+               },
+               "long-cruise" : {
+                  "elf" : "bcb9b74d7f5a3e5e847e014bea32838bb1f41579d394d705ec7d5e681180883b",
+                  "html" : "05279d84158784534f8c2c0a9359714b2159282692eb97ff58877002e4a5d5cc",
+                  "json" : "29dbcf07ce3b314f61fc697f8063df4ee40c64067f010a19a8e172d1b6323873",
+                  "pcs" : "1faa83db81d66d61f6c0251084a9e4e818f41dea302438c6672f60f115f4bcc2"
+               },
+               "lowered-limits" : {
+                  "elf" : "00a47cde0045a0f997d7c0fc5c27aff96922e5d078842a8b71a3e4546aa84817",
+                  "html" : "9d2530148711772acae8e893e8439d133f54b199fc604078307ea63d29193d89",
+                  "json" : "448e1af3471c493058c1ad04d7e02fd4ae3e2eb755a46f4392cd53de8175f17a",
+                  "pcs" : "aea03800137293bd77b5014c79f4c016fa722315465c180c0f4014d006408832"
+               },
+               "moving-1000" : {
+                  "elf" : "2b6481d133c569afcf2a2a0b892e534a79fa9323b0071f688abf96661ddcaad7",
+                  "html" : "44fc37bc51cbe17053e016b00c237e60cb4b9d0f899a36e974ec72752f6eeb3a",
+                  "json" : "0d2998a3a1bd2f4d42cac3a81f63dd9a2df5727b678504e28c654affd761dae7",
+                  "pcs" : "d491194e2072cba88fdce08fbc11a5217eefcc3b6f61f8d6cb8d37b3a79a7dcd"
+               },
+               "moving-500" : {
+                  "elf" : "5c4e9ceac588b8d01d0973d7b9b570fabd2a3fba5a0b767fa680dbd3ec9214ce",
+                  "html" : "fa4b3bcac186739fc7e55e384102fba9a94244ce493ab2715ca92eb6b324576a",
+                  "json" : "367e587f232d01769a7da54bc293758c0dcd2176fd3c8d479b7a915883f64d3d",
+                  "pcs" : "8cbfe50728f463b041be918a6c144d421c1d1ba873d00dd61ef35a06edec96d5"
+               },
+               "moving-near-stop" : {
+                  "elf" : "3c5d2853fa3da39b5580130ba61924a7c6d79220e93ff5091b2cbf70097a9484",
+                  "html" : "e80d84a1f04945dfcbebe19430e50cb36131e5a93c5970d042aed87ff41a9ec5",
+                  "json" : "5f99fcb9e2c210726bb2175547ebcf708afabd9389b6c82caeedc4b0f7a0b11c",
+                  "pcs" : "f3a8cef42cdf71f07954921add7f683e415d90bc9302a82ad106c9c7334c29c7"
+               },
+               "pause" : {
+                  "elf" : "256cd81770c2f2834646e5aa15703a55e971976a8e2c2711523a7054275ba9aa",
+                  "html" : "7c456807498a056cb7747d103df519968272e4c79651816be09d6e6b66cde482",
+                  "json" : "b0d6b334f61429da892ac396b6660900f95aa61ab180a128051b34903fd56298",
+                  "pcs" : "07ff6d017f9cf1104bc182d126782039da3be492eba63181735b36ed1b479b23"
+               },
+               "random-moving" : {
+                  "elf" : "27d3753082f4e5b5868b7dfd4f9dfd7a8d4be779f2a275a728a4581ab9298695",
+                  "html" : "7e558a6a0211014c6139299da5ec380cf5d6475c027371fc92a3aff0de349a69",
+                  "json" : "5549f36a9b84d40f792a9a1a5d849259f407ab5ac9add4f9a47581c1ce5863ec",
+                  "pcs" : "90673a9cb1bd066b251c5cbacbb38ef84faaeb038c73b8500a31026c7e7ab232"
+               },
+               "random-short-retarget" : {
+                  "elf" : "a067b8a1d38432295763c51a96f52b95ba5c04b3d47c9c1f8cb9bcb5374f965b",
+                  "html" : "b69f29e20c5d5a9f7d87431d1a66ca6b4a4f83582e25baf02b0217cb9e086ebf",
+                  "json" : "6655eec9ba2a8f76e1d5674d3648c676b072d232dd64923a9cd7fdacc46df8c9",
+                  "pcs" : "8c48ef388edea463a5c26753130babdf20e540e5d9cebb6a221c1540ac86441f"
+               },
+               "rest-1" : {
+                  "elf" : "75a5d7a01b7347c77c71d0fc0b850abdcbf91ac9e01d99b219777452bf9dba05",
+                  "html" : "5d2ba18ec6afb1e9bc4d0a7252c008edacd5ef66a7ca33fc20e6e9a0a6244629",
+                  "json" : "12cec987c52b5ae27aaf0ac7844e509a2424dbd3309d4eb20fc3ff5ede40ab20",
+                  "pcs" : "91cb7bac31b0a664c3e8dbda5abe2792ee653903a9a71735125c53e66426715e"
+               },
+               "rest-100" : {
+                  "elf" : "dd813db763b2b97dcc79b2d3e348149b1cb1fc5aee7a218a326d15178942ad8c",
+                  "html" : "a77eb38ece34ec73a2bb4c3a4e77fa5d6c9ed227dcb3d4b4c393466b96a0336c",
+                  "json" : "b18971e9d8cae97780693cc3b26e57fec1fd185c54ce8fe92fa0b4ced42fb33c",
+                  "pcs" : "96b0ecb6299fd8c72b083d2c3faae77c4c133fbf863b54c25fc643539ad54cde"
+               },
+               "rest-1000" : {
+                  "elf" : "a2586edc53c4bf22382019da7525d925318225f61aded9f73524e3a20df5051d",
+                  "html" : "40a0dc5247d6530f1b67be38d550570d54ea9feaea913e02c5088abb01f88c07",
+                  "json" : "ce1a7c1926a414c3c78827f804ee8ea8a2ff0b33a136c4d79fac7cff099f1bfb",
+                  "pcs" : "fd67908e2c9f08ca0fd4025f4b61e1ac3a4b95ffd3de744122d9dc4c930c518d"
+               },
+               "rest-accel-boundary" : {
+                  "elf" : "a8edb7f5eb4672549bebbb19b02ad7b2f3e474e47affc0a282df4feba2346823",
+                  "html" : "52eb1aa2b2c49487a70c920c28ba520d20257e84d3dcb294fc4f4782487109bb",
+                  "json" : "dea74985b51d88ba5487247bf31bac556bd0560a2f40b0804f8bb9dc7b89d4eb",
+                  "pcs" : "3b70fa6db8111fee2751cc40d89248b3de24b2c40335a03853a8b99e2dfedee8"
+               },
+               "reverse" : {
+                  "elf" : "23eb9798ca3c0d77e0e5a974c4cb12f85f17ab2d5e292d3b12368667ef7d8a57",
+                  "html" : "a5cefff2fa143d2bbe9d37ec5ba997d20a10eb59664123ba606768e129f54bc1",
+                  "json" : "fc468745b0add99ff3e9784304369ba02984f08cdc9a07f997ab4802b8248a31",
+                  "pcs" : "afb25a9ef3f88ee5a359d686c4dfcda22178ed152e9e5882a3ec196b4686da2b"
+               },
+               "velocity-transition" : {
+                  "elf" : "1e7f03853347eb820b97c1939359d332e271807d09807358748ef3c2f9247330",
+                  "html" : "b781bb6dbd617dfc05f28a99aba4b3afa043b8cd9c3625a4726e5b0dae0ee5cc",
+                  "json" : "ac6ed4393784192e54cfa59e80333b76d7c1dc04f86336e00aa4aa9a1be08848",
+                  "pcs" : "dbce79b449ffe8998a8c6ce2f40dbd3a91e7bba48a6eb9cd206383be89fca479"
+               }
+            },
+            "bench_sha256" : "9d124b486b05aece4940bdbd9a46635c650328d8c04379c0cb9dba1e778118e6",
+            "case_indices" : [
+               0,
+               1,
+               2,
+               3,
+               4,
+               5,
+               6,
+               7,
+               8,
+               9,
+               10,
+               11,
+               12,
+               13,
+               14,
+               15,
+               16,
+               17,
+               18
+            ],
+            "case_names" : [
+               "rest-1",
+               "rest-100",
+               "rest-1000",
+               "rest-accel-boundary",
+               "long-cruise",
+               "moving-500",
+               "moving-1000",
+               "moving-near-stop",
+               "inherited-acceleration",
+               "inherited-deceleration",
+               "reverse",
+               "inside-stop-distance",
+               "lowered-limits",
+               "large-offset",
+               "jerk-disabled",
+               "velocity-transition",
+               "pause",
+               "random-moving",
+               "random-short-retarget"
+            ],
+            "cases" : 19,
+            "defines" : [],
+            "digests" : [
+               1239433121
+            ],
+            "full_workload" : true,
+            "harness_sources" : {
+               "count.py" : "e540d193025b6a6da4b832f86bbbac9b435e16eabbadc62aa51fd534efa57229",
+               "counter_plugin.c" : "1ca1c8fdebc1b786751296a9bf2d4812dd0f437121d04651d2f57dff9d96ad84",
+               "env.sh" : "4a6fde71f60c16faf425debe59cfba20e582dd7d0acd3f618a58d0d67fd5e2e7",
+               "example.c" : "f2fb218535b19243458233d1c19867e7575b28ca53d0cae803443013cf8572f3",
+               "f411.py" : "875101a9ae2df35763db34d9e2689c5296057642551d8463a5cde1167de8a35d",
+               "flamegraph.py" : "40ed1b743c2677ad1883caf2d4675c110a3316c21ea388e86cb879d682460256",
+               "link.ld" : "9889b50222bda2f6bf978c871fd154edc081a70c1960ed0ac2022b9e614baca6",
+               "m7.py" : "a9f35c9d04ad35e4fe3d415a74127fa97233f4fda61f7598f95d0d88c49d11a1",
+               "report.py" : "2c604e5b126284c60538a692271ef2686123c63b65cc09a0355e69de2fd03c85",
+               "run.sh" : "f51412a642389b9b5761b26171bccf8dbb0587d867c59e4f0f431d1225ec57a3",
+               "run_fast.sh" : "2feddf4d3029e336cd80b9b37aba82bd82c540251f5cd0bbff5da46fe27140b6",
+               "selfcheck.c" : "a31eb6816043f7ff52d14cc2c3e6a8d314041f203ed5a422a592508078868513",
+               "start.c" : "fffa5af355dbb21cd2090a1fffa49fa8f10336037ae8775bf11a480359b3c287"
+            },
+            "ittybench" : "/tmp/softdouble-baseline/run-r6gqr3l2/source/ittybench",
+            "jobs" : 4,
+            "json_sha256" : "484c003d77477fe8797587c022252c55ad6c7eed22c3ec0196a1e115f0286283",
+            "run_directory" : "/tmp/softdouble-all-specialized/run-dx5eeqkl",
+            "samples" : 256,
+            "solvers" : [
+               "candidate"
+            ],
+            "sources" : {
+               "include/IntSqrt.h" : "9d0b33bd7ca9ed3d7fd7d075e72ad2c0704014bb1c859e17c4e1b474c5596647",
+               "include/Motion.h" : "19a284dec5135ef271f2b57ad20503b18a0d64bf227eebd42ebbf72ef9492248",
+               "include/MotionDiagnostics.h" : "b97c5036e38d84ff5fe7ff22e662e254d5f5b4b10c795d027d4d809e783ea7fd",
+               "include/MotionProfile.h" : "ca043dfffc195293838cdc2382f854693648a3dee45efa417396f9e887d7b173",
+               "include/MotionRange.h" : "d1c7bfcaca491eb897aa449957e1d06aec872b97fed1aaf3ba83a070f3a42357",
+               "include/MotionRoots.h" : "66ec80b00cc800227b92c78e74d8935ce904b321b64b450987e35c7e3ef1d926",
+               "include/SoftDoublePredicates.h" : "bc2d036ffb2b01f0e8fece993770a1d406647f9c708ad59b00e07b3269ac5b48",
+               "src/IntSqrt.c" : "7f6b1d1b3736fe894b5c6a7b9d395fa5f2980fb340da1f882c1a076c0caa8583",
+               "src/MotionReference.c" : "10e45cbc0ccb6acc84381bbc6c157c8db2299a68e31721355d5ac3cecf975689",
+               "src/MotionRoots.c" : "b5e27d29b36a93cebf3d30158c80a9d20aa11b22bc2a572071044cb99add3f37",
+               "test/support/MotionBaseline.c" : "3e08cfa3cca6598ba1ace934aab098d96cbf00ccc0daf1778c12ad271cde1db5",
+               "test/support/MotionBenchCases.h" : "9da088c5fe06ba9760b158bc9596524a7e8e9e30745f3a6dad4b19655cbac1df"
+            }
+         },
+         "manifest_sha256" : "d76b23fa982e060cc8a2eab2c74d27a095bf6ccda83fac506a1dae29510711cb"
+      }
+   },
+   "cycle_reduction_percent" : 11.8235808285166,
+   "samples" : 4864,
+   "speedup" : 1.13409005423006
+}

@@ -93,18 +93,24 @@ python3 tools/motion_bench/run.py /tmp/softdouble-all-before.md \
   --build /tmp/softdouble-all-before --jobs 4 \
   --ittybench /tmp/softdouble-baseline/run-r6gqr3l2/source/ittybench \
   --define MOTION_BIT_CLASSIFY=0 --define MOTION_BIT_WEAK_SIGN=0 \
-  --define MOTION_BIT_ROOT_ZERO=0 --define MOTION_BIT_COMPARE=0
+  --define MOTION_BIT_ROOT_ZERO=0 --define MOTION_BIT_COMPARE=0 \
+  --define MOTION_FUSED_NEXT_STEP=0 --define MOTION_ZERO_INTEGRATE=0 \
+  --define MOTION_PLAN_CONSTANTS=0
 
 python3 tools/motion_bench/run.py /tmp/softdouble-all-specialized.md \
   --build /tmp/softdouble-all-specialized --jobs 4 \
-  --ittybench /tmp/softdouble-baseline/run-r6gqr3l2/source/ittybench
+  --ittybench /tmp/softdouble-baseline/run-r6gqr3l2/source/ittybench \
+  --define MOTION_FUSED_NEXT_STEP=0 --define MOTION_ZERO_INTEGRATE=0 \
+  --define MOTION_PLAN_CONSTANTS=0
 
 perl tools/motion_bench/compare_runs.pl \
   --record benchmarks/softdouble-all-scenarios.json \
   /tmp/softdouble-all-before /tmp/softdouble-all-specialized
 ```
 
-The commands reproduce the A/B configuration with the current source. The
+The commands isolate this predicate A/B configuration with the current source;
+newer root-step, zero-integration, and shared-constant changes are disabled
+in both builds. The
 recorded before run used the preceding source snapshot with the same four
 switches disabled. Source/ELF hashes in the record identify the exact measured
 bytes; later source edits can change instruction layout and modeled counts.
@@ -134,3 +140,17 @@ the after run's absolute model estimates and input/manifest hashes.
 
 Hardware DWT comparison and control/USB-load checks remain outstanding. Do not
 turn these model savings into an operational headroom claim without them.
+
+## Rerun on ittybench `0ec30de` (2026-12-14)
+
+All 19 cases, `cortex-m3-system-fetch-v1`, GCC Arm 7.2.1. Digest 1239433121 in
+every run. Modeled, not measured on hardware.
+
+| Build | Cycles, 1 wait state | Cycles, 2 wait states |
+|---|---:|---:|
+| Before | 220,351,033 | 270,521,459 |
+| Bit predicates | 195,389,513 | |
+| Plus root step and zero integration | 191,022,106 | |
+| Plus plan constants | 172,287,476 (21.81% fewer) | 209,484,820 (22.56% fewer) |
+
+The three "after" totals at one wait state match the earlier runs exactly.

@@ -27,6 +27,23 @@
 #include "MotionDiagnostics.h"
 #include "MotionRange.h"
 #include "SoftDoublePredicates.h"
+#ifndef MOTION_PLAN_CONSTANTS
+#define MOTION_PLAN_CONSTANTS 1
+#endif
+/* Prototype: multiply by per-plan 1/a, 1/j and 1/6 instead of dividing.
+ * Not bit-identical to the divides; off until its error budget is accepted. */
+#ifndef MOTION_PLAN_RECIPROCALS
+#define MOTION_PLAN_RECIPROCALS 0
+#endif
+#if MOTION_PLAN_RECIPROCALS && !MOTION_PLAN_CONSTANTS
+#error "MOTION_PLAN_RECIPROCALS requires MOTION_PLAN_CONSTANTS"
+#endif
+#ifndef MOTION_FUSED_NEXT_STEP
+#define MOTION_FUSED_NEXT_STEP 1
+#endif
+#ifndef MOTION_ZERO_INTEGRATE
+#define MOTION_ZERO_INTEGRATE 1
+#endif
 #ifndef MOTION_TRACE_APPEND_ADDS
 #define MOTION_TRACE_APPEND_ADDS 0
 #endif
@@ -118,6 +135,17 @@ static MotionSample Integrate(MotionSample s, double j, double t) {
     s.a += j*t;
     return s;
 }
+#if MOTION_PLAN_RECIPROCALS
+/* Planner copy only; MotionTick keeps the exact Integrate above. */
+static MotionSample IntegratePlan(MotionSample s, double j, double t) {
+    s.p += s.v*t + s.a*t*t/2 + j*t*t*t*(1.0/6);
+    s.v += s.a*t + j*t*t/2;
+    s.a += j*t;
+    return s;
+}
+#else
+#define IntegratePlan Integrate
+#endif
 #if MOTION_TRACE_APPEND_ADDS
 static double AppendAdd(double a, double b, const char *site) {
     double result = a+b;
@@ -128,18 +156,50 @@ static double AppendAdd(double a, double b, const char *site) {
            MotionF64Bits(result), a, b);
     return result;
 }
-/* Keep Integrate's expression grouping. No trace code or tags are compiled
- * into ordinary firmware or timed benchmarks. */
+#else
+#define AppendAdd(a, b, site) ((a)+(b))
+#endif
+#if MOTION_TRACE_APPEND_ADDS || MOTION_ZERO_INTEGRATE
+/* Append has already established finite t > 0. A zero coefficient therefore
+ * produces the same signed zero at every multiply/divide. Do not factor t*t:
+ * that could overflow even when the original left-associated term is zero. */
 static MotionSample IntegrateAppend(MotionSample s, double j, double t) {
-    double pDelta = AppendAdd(AppendAdd(s.v*t, s.a*t*t/2, "p.v+a"),
-                             j*t*t*t/6, "p.delta+j");
+#if MOTION_ZERO_INTEGRATE
+    double at, pa, jt, pj, vj;
+    if (MotionF64IsZero(s.a)) {
+        at = pa = s.a;
+    } else {
+        at = s.a*t;
+        pa = at*t/2;
+    }
+    if (MotionF64IsZero(j)) {
+        jt = pj = vj = j;
+    } else {
+        jt = j*t;
+        double jtt = jt*t;
+#if MOTION_PLAN_RECIPROCALS
+        pj = jtt*t*(1.0/6);
+#else
+        pj = jtt*t/6;
+#endif
+        vj = jtt/2;
+    }
+#else
+    double at = s.a*t, pa = s.a*t*t/2;
+#if MOTION_PLAN_RECIPROCALS
+    double jt = j*t, pj = j*t*t*t*(1.0/6), vj = j*t*t/2;
+#else
+    double jt = j*t, pj = j*t*t*t/6, vj = j*t*t/2;
+#endif
+#endif
+    double pDelta = AppendAdd(AppendAdd(s.v*t, pa, "p.v+a"), pj, "p.delta+j");
     s.p = AppendAdd(s.p, pDelta, "p.accumulate");
-    s.v = AppendAdd(s.v, AppendAdd(s.a*t, j*t*t/2, "v.a+j"), "v.accumulate");
-    s.a = AppendAdd(s.a, j*t, "a.accumulate");
+    s.v = AppendAdd(s.v, AppendAdd(at, vj, "v.a+j"), "v.accumulate");
+    s.a = AppendAdd(s.a, jt, "a.accumulate");
     return s;
 }
 #else
-#define IntegrateAppend Integrate
+#define IntegrateAppend IntegratePlan
 #endif
 void MotionInit(Motion *m, double p, double v, double a) {
     memset(m, 0, sizeof(*m));
@@ -187,7 +247,7 @@ static int InRange(MotionSample s) {
     return MotionSampleInRange(s);
 }
 static void CheckTime(Motion *m, MotionSample s, double j, double t, double duration) {
-    if (MotionPositive(t) && MotionLess(t, duration) && !InRange(Integrate(s, j, t))) m->error = 1;
+    if (MotionPositive(t) && MotionLess(t, duration) && !InRange(IntegratePlan(s, j, t))) m->error = 1;
 }
 static void Append(Motion *m, double t, double j, double a) {
     if (MotionNonpositive(t)) return;
@@ -240,8 +300,35 @@ static void Append(Motion *m, double t, double j, double a) {
     MP_END(6, integrateStart);
     MP_END(0, appendStart);
 }
+#if MOTION_PLAN_CONSTANTS
+/* One Plan owns this cache; its copied limits never change. Initialize on
+ * first use so zero-dv and jerk-disabled paths do not acquire a division. */
+typedef struct {
+    double ramp, threshold;
+#if MOTION_PLAN_RECIPROCALS
+    double recipA, recipJ;
+#endif
+    int ready;
+} PlanConstants;
+static void PrepareConstants(const Motion *m, PlanConstants *constants) {
+    if (constants->ready) return;
+    constants->ramp = m->limits.acceleration/m->limits.jerk;
+    constants->threshold = m->limits.acceleration*constants->ramp;
+#if MOTION_PLAN_RECIPROCALS
+    /* ramp stays the exact quotient a/j, not a*recipJ. */
+    constants->recipA = 1/m->limits.acceleration;
+    constants->recipJ = 1/m->limits.jerk;
+#endif
+    constants->ready = 1;
+}
+#define PLAN_CONSTANTS_PARAM , PlanConstants *constants
+#define PLAN_CONSTANTS_ARG , constants
+#else
+#define PLAN_CONSTANTS_PARAM
+#define PLAN_CONSTANTS_ARG
+#endif
 /* Start with a=0; end at requested velocity with a=0. */
-static void ChangeVelocity(Motion *m, double target) {
+static void ChangeVelocity(Motion *m PLAN_CONSTANTS_PARAM, double target) {
     double dv = target - m->end.v;
     if (MotionZero(dv)) return;
     MP_START(velocityStart);
@@ -250,15 +337,31 @@ static void ChangeVelocity(Motion *m, double target) {
     if (MotionZero(j)) {
         Append(m, fabs(dv)/a, 0, sign*a);
     } else {
-        double ramp = a/j, magnitude = fabs(dv);
-        double tj, ta;
-        if (MotionLessEqual(magnitude, a*ramp)) {
+#if MOTION_PLAN_CONSTANTS
+        PrepareConstants(m, constants);
+        double ramp = constants->ramp, threshold = constants->threshold;
+#else
+        double ramp = a/j, threshold = a*ramp;
+#endif
+        double magnitude = fabs(dv), tj, ta;
+#if MOTION_PLAN_RECIPROCALS
+        double recipA = constants->recipA, recipJ = constants->recipJ;
+        if (MotionLessEqual(magnitude, threshold)) {
+            tj = sqrt(magnitude*recipJ);
+            ta = 0; /* A triangular ramp has no constant-acceleration phase. */
+        } else {
+            tj = ramp;
+            ta = fmax(0, magnitude*recipA-ramp);
+        }
+#else
+        if (MotionLessEqual(magnitude, threshold)) {
             tj = sqrt(magnitude/j);
             ta = 0; /* A triangular ramp has no constant-acceleration phase. */
         } else {
             tj = ramp;
             ta = fmax(0, magnitude/a-ramp);
         }
+#endif
         Append(m, tj, sign*j, 0);
         Append(m, ta, 0, sign*j*tj);
         Append(m, tj, -sign*j, sign*j*tj);
@@ -267,35 +370,59 @@ static void ChangeVelocity(Motion *m, double target) {
     m->end.a = 0;
     MP_END(1, velocityStart);
 }
-static double TransitionTime(const Motion *m, double dv) {
+static double TransitionTime(const Motion *m PLAN_CONSTANTS_PARAM, double dv) {
     double a = m->limits.acceleration, j = m->limits.jerk;
     if (MotionNonpositive(dv)) return 0;
     if (MotionZero(j)) return dv/a;
-    double ramp = a/j;
+#if MOTION_PLAN_CONSTANTS
+    PrepareConstants(m, constants);
+    double ramp = constants->ramp, threshold = constants->threshold;
+#else
+    double ramp = a/j, threshold = a*ramp;
+#endif
     /* In the triangular case dv = j*tj*tj, so dv/(j*tj) = tj.
      * Once acceleration is capped, total time is dv/a + a/j. Avoid
      * both the unnecessary square root and the general double division. */
-    if (MotionLessEqual(dv, a*ramp)) return 2*sqrt(dv/j);
+#if MOTION_PLAN_RECIPROCALS
+    if (MotionLessEqual(dv, threshold)) return 2*sqrt(dv*constants->recipJ);
+    return dv*constants->recipA+ramp;
+#else
+    if (MotionLessEqual(dv, threshold)) return 2*sqrt(dv/j);
     return dv/a+ramp;
+#endif
 }
-static double LegDistance(const Motion *m, double initial, double peak) {
-    return (initial+peak)*TransitionTime(m, peak-initial)/2 +
-           peak*TransitionTime(m, peak)/2;
+static double LegDistance(const Motion *m PLAN_CONSTANTS_PARAM, double initial, double peak) {
+    return (initial+peak)*TransitionTime(m PLAN_CONSTANTS_ARG, peak-initial)/2 +
+           peak*TransitionTime(m PLAN_CONSTANTS_ARG, peak)/2;
 }
 /* Symmetric rest-to-rest leg. Solve distance without an iterative search;
  * ChangeVelocity still constructs and checks the constant-jerk phases. */
-static double RestPeak(const Motion *m, double d) {
+static double RestPeak(const Motion *m PLAN_CONSTANTS_PARAM, double d) {
     double a = m->limits.acceleration, j = m->limits.jerk;
     if (MotionZero(j)) return sqrt(d*a);
+#if MOTION_PLAN_CONSTANTS
+    PrepareConstants(m, constants);
+    double ramp = constants->ramp;
+#else
     double ramp = a/j;
+#endif
+#if MOTION_PLAN_RECIPROCALS
+    if (MotionLessEqual(d, 2*a*ramp*ramp)) {
+        double tj = cbrt(d*constants->recipJ*0.5);
+        return j*tj*tj;
+    }
+    /* d = v*(v/a + a/j). Rationalized root avoids cancellation. */
+    return 2*d/(sqrt(ramp*ramp + 4*d*constants->recipA) + ramp);
+#else
     if (MotionLessEqual(d, 2*a*ramp*ramp)) {
         double tj = cbrt(d/(2*j));
         return j*tj*tj;
     }
     /* d = v*(v/a + a/j). Rationalized root avoids cancellation. */
     return 2*d/(sqrt(ramp*ramp + 4*d/a) + ramp);
+#endif
 }
-static double MovingPeak(Motion *m, double initial, double d, double limit) {
+static double MovingPeak(Motion *m PLAN_CONSTANTS_PARAM, double initial, double d, double limit) {
     double a = m->limits.acceleration, j = m->limits.jerk;
     if (MotionZero(j)) return fmin(limit, sqrt(a*d + initial*initial/2));
     double tolerance = MOTION_POSITION_TOLERANCE + 8*DBL_EPSILON*d;
@@ -303,7 +430,7 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
     /* Newton approaches the root from above on many profiles. Aim halfway
      * inside the permitted undershoot instead of wasting iterations until
      * bisection happens to produce a below-target candidate. */
-    if (MotionLessEqual(d-LegDistance(m, initial, initial), tolerance)) return initial;
+    if (MotionLessEqual(d-LegDistance(m PLAN_CONSTANTS_ARG, initial, initial), tolerance)) return initial;
     double desired = d-tolerance/2;
 #else
     double desired = d;
@@ -314,12 +441,20 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         uint32_t q = MotionFixedPeak((uint32_t)(initial*256+.5),
             (uint32_t)(limit*256), (uint32_t)(d*256), (uint32_t)a, (uint32_t)j);
         double candidate = fmax(initial, q/256.0);
-        double remainder = d-LegDistance(m, initial, candidate);
+        double remainder = d-LegDistance(m PLAN_CONSTANTS_ARG, initial, candidate);
         if (remainder >= 0 && remainder <= 1) return candidate;
     }
     ++MOTION_FIXED_COUNTER;
 #endif
+#if MOTION_PLAN_RECIPROCALS
+    PrepareConstants(m, constants);
+    double recipA = constants->recipA, ramp = constants->ramp, threshold = constants->threshold;
+#elif MOTION_PLAN_CONSTANTS
+    PrepareConstants(m, constants);
+    double recipA = 1/a, ramp = constants->ramp, threshold = constants->threshold;
+#else
     double recipA = 1/a, ramp = a/j, threshold = a*ramp;
+#endif
     double triangularSlope = 2/sqrt(j);
     /* Solve in x=sqrt(peak-initial), not peak. Distance has an infinite
      * slope in peak near stopping distance; in x it has a finite slope.
@@ -368,7 +503,12 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
          * Forced midpoints can otherwise move us away from an almost-solved
          * root and require several bisections just to recover that progress. */
         int forceMidpoint = i%4 == 3 && MotionLess(progressResidual/2, fabs(residual));
-        if (!MotionFinite(next) || MotionLessEqual(next, lo) || MotionLessEqual(hi, next) || forceMidpoint) {
+#if MOTION_FUSED_NEXT_STEP
+        int outside = !MotionF64FiniteInside(next, lo, hi);
+#else
+        int outside = !MotionFinite(next) || MotionLessEqual(next, lo) || MotionLessEqual(hi, next);
+#endif
+        if (outside || forceMidpoint) {
             MD_COUNT(fallbacks);
 #ifdef MOTION_DIAGNOSTICS
             if (forceMidpoint) MD_COUNT(forcedMidpoints);
@@ -379,23 +519,23 @@ static double MovingPeak(Motion *m, double initial, double d, double limit) {
         x = next;
     }
     /* Never publish a result that missed the count-space error budget. */
-    if (MotionLess(tolerance, fabs(LegDistance(m, initial, peak)-d))) m->error = 1;
+    if (MotionLess(tolerance, fabs(LegDistance(m PLAN_CONSTANTS_ARG, initial, peak)-d))) m->error = 1;
     return peak;
 }
-static void PositionLeg(Motion *m) {
+static void PositionLeg(Motion *m PLAN_CONSTANTS_PARAM) {
     double limit = m->limits.velocity;
     /* A lowered velocity limit cannot erase momentum. Recover continuously
      * before solving the remaining leg; never clamp the inherited state. */
     if (MotionLess(limit, fabs(m->end.v)))
-        ChangeVelocity(m, MotionPositive(m->end.v) ? limit : -limit);
+        ChangeVelocity(m PLAN_CONSTANTS_ARG, MotionPositive(m->end.v) ? limit : -limit);
     double remaining = m->target - m->end.p;
     double sign = MotionNonnegative(remaining) ? 1 : -1;
     double initial = sign*m->end.v;
     double d = fabs(remaining);
-    if (MotionLess(initial, 0) || MotionLess(d, LegDistance(m, initial, initial))) {
+    if (MotionLess(initial, 0) || MotionLess(d, LegDistance(m PLAN_CONSTANTS_ARG, initial, initial))) {
         /* Wrong-way motion or insufficient runway: stop and reverse. This
          * is NOT the ordinary forward retarget path. */
-        ChangeVelocity(m, 0);
+        ChangeVelocity(m PLAN_CONSTANTS_ARG, 0);
         remaining = m->target - m->end.p;
         sign = MotionNonnegative(remaining) ? 1 : -1;
         initial = 0;
@@ -403,28 +543,28 @@ static void PositionLeg(Motion *m) {
     }
     if (MotionZero(d)) { m->end = (MotionSample){m->target, 0, 0}; return; }
     double peak = limit;
-    double minimum = LegDistance(m, initial, peak);
+    double minimum = LegDistance(m PLAN_CONSTANTS_ARG, initial, peak);
     double cruise = 0;
     if (MotionLessEqual(minimum, d)) cruise = (d-minimum)/peak;
     else {
         if (MotionZero(initial)) {
             MP_START(restStart);
-            peak = fmin(limit, RestPeak(m, d));
+            peak = fmin(limit, RestPeak(m PLAN_CONSTANTS_ARG, d));
             MP_END(2, restStart);
         } else {
             MP_START(searchStart);
-            peak = MovingPeak(m, initial, d, limit);
+            peak = MovingPeak(m PLAN_CONSTANTS_ARG, initial, d, limit);
             MP_END(3, searchStart);
         }
         /* g2's shortfall idea: spend an undershoot as a short coast/cruise,
          * not a position jump. A
          * relaxed root tolerance must not break the jerk-limited trajectory. */
-        double residualDistance = d-LegDistance(m, initial, peak);
+        double residualDistance = d-LegDistance(m PLAN_CONSTANTS_ARG, initial, peak);
         if (MotionPositive(residualDistance)) cruise = residualDistance/peak;
     }
-    ChangeVelocity(m, sign*peak);
+    ChangeVelocity(m PLAN_CONSTANTS_ARG, sign*peak);
     Append(m, cruise, 0, 0);
-    ChangeVelocity(m, 0);
+    ChangeVelocity(m PLAN_CONSTANTS_ARG, 0);
     m->end = (MotionSample){m->target, 0, 0};
 }
 static int Plan(Motion *m) {
@@ -439,15 +579,32 @@ static int Plan(Motion *m) {
     plan.complete = 0;
     if (!InRange(plan.now)) return 0;
     double j = plan.limits.jerk;
+#if MOTION_PLAN_RECIPROCALS
+    PlanConstants storage;
+    storage.ready = 0;
+    PlanConstants *constants = &storage;
+    if (MotionPositive(j) && !MotionZero(plan.end.a)) {
+        PrepareConstants(&plan, constants);
+        Append(&plan, fabs(plan.end.a)*constants->recipJ,
+               MotionPositive(plan.end.a) ? -j : j, plan.end.a);
+    }
+    plan.end.a = 0;
+#else
     if (MotionPositive(j) && !MotionZero(plan.end.a))
         Append(&plan, fabs(plan.end.a)/j, MotionPositive(plan.end.a) ? -j : j, plan.end.a);
     plan.end.a = 0;
+#if MOTION_PLAN_CONSTANTS
+    PlanConstants storage;
+    storage.ready = 0;
+    PlanConstants *constants = &storage;
+#endif
+#endif
     if (!plan.paused && plan.positionMode && MotionPositive(plan.limits.velocity))
-        PositionLeg(&plan);
+        PositionLeg(&plan PLAN_CONSTANTS_ARG);
     else {
         double velocity = plan.paused || plan.positionMode ? 0 :
             Clamp(plan.target, -plan.limits.velocity, plan.limits.velocity);
-        ChangeVelocity(&plan, velocity);
+        ChangeVelocity(&plan PLAN_CONSTANTS_ARG, velocity);
     }
     if (plan.error) return 0;
     plan.dirty = 0;

@@ -5,8 +5,14 @@ use warnings;
 use FindBin qw($Bin);
 use Cwd qw(abs_path);
 use File::Path qw(make_path);
+use Getopt::Long qw(GetOptions);
 
-@ARGV <= 1 or die "usage: perl $0 [OUTPUT_DIRECTORY]\n";
+my @defines;
+GetOptions('define=s@' => \@defines) or die "invalid options\n";
+for my $define (@defines) {
+    $define =~ /\A[A-Za-z_]\w*=[0-9]+\z/ or die "expected NAME=INTEGER: $define\n";
+}
+@ARGV <= 1 or die "usage: perl $0 [--define NAME=INTEGER] [OUTPUT_DIRECTORY]\n";
 my $directory = shift // '/tmp/append-operands';
 make_path($directory);
 $directory = abs_path($directory);
@@ -21,6 +27,7 @@ my @command = (
     "$firmware/test/support/append_operand_probe_main.c",
     map { "$firmware/src/$_" } qw(MotionReference.c MotionRoots.c IntSqrt.c)
 );
+push @command, map { "-D$_" } @defines;
 system(@command, '-lm', '-o', $binary) == 0 or die "host compilation failed\n";
 
 my $trace_path = "$directory/operands.tsv";
