@@ -11,7 +11,7 @@ This project is aimed at people that want to tinker, learn, and either
 keep old servos out of the landfill or try out topologies that might not
 be well-supported by existing manufacturers.
 
-![Bench telemetry: a sharp position step and a triangular velocity ramp, commanded vs. actual](assets/telemetry-demo.png)
+![Bench telemetry: a position step and a planned two-turn move, commanded vs. actual](assets/telemetry-demo.png)
 
 ![Simulated (not a bench capture): Mode A (step/dir) tracking a synthetic pulse train, clean vs. with short-term timing jitter injected](assets/stepdir-pulse-demo.png)
 
