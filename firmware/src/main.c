@@ -272,6 +272,21 @@ int AppSetServoMode(ServoMode mode) {
   return 0;
 }
 
+/* Every way a polarity learn ends: finished, faulted, or aborted. The test
+ * moved the shaft without updating any controller state, so rebase on where
+ * it is now; otherwise an enabled axis drives back to where the test began. */
+static void EndPolarityLearn(void) {
+  sLearningActive = 0;
+  ControlReset();
+  sPositionTargetAccum = EncoderGetPositionCounts();
+  sLastCommandedPosition = sPositionTargetAccum;
+  sLastCommandedVelocity = 0;
+  sMotionValid = 0;
+  sPositionRequested = 0;
+  sPositionCommand = 0;
+  (void)StepDirGetDeltaCounts();   /* drop steps received during the test */
+}
+
 int  AppGetEnabled(void) { return sEnabled; }
 void AppSetEnabled(int enabled) {
   uint32_t primask = __get_PRIMASK();
@@ -280,6 +295,12 @@ void AppSetEnabled(int enabled) {
   if (enabled && FaultGetReason() == FAULT_WATCHDOG_RESET) enabled = 0;
   sEnabled = enabled ? 1 : 0;
   sConfig.enabled = (uint8_t)sEnabled;   /* live-only -- `config save` persists it */
+  if (!sEnabled && sLearningActive) {
+    /* Disable is the stop command. A test waiting for the shaft to stop
+     * would otherwise pulse it again later. */
+    EndPolarityLearn();
+    sLearningFailed = 1;
+  }
   if (sEnabled) {
     ControlReset();
     sPositionTargetAccum = EncoderGetPositionCounts();
@@ -457,7 +478,13 @@ void AppConfigDefaults(void) {
 }
 
 void AppPolarityLearn(void) {
-  if (FaultIsLatched()) return;   /* can't learn while faulted */
+  /* The ISR must not see an active test with a half-initialized run. */
+  uint32_t primask = __get_PRIMASK();
+  __disable_irq();
+  if (FaultIsLatched() || sLearningActive) {   /* faulted, or already running */
+    __set_PRIMASK(primask);
+    return;
+  }
   /* Fresh test, fresh fault-detection window: Fault.c's sPolarityMismatchTicks
    * (FAULT_POLARITY's streak counter) is deliberately left untouched -- not
    * reset -- whenever |torqueCommand|/|velocityActual| drop below their own
@@ -467,10 +494,11 @@ void AppPolarityLearn(void) {
    * and gives this run the full, honest POLARITY_WINDOW_TICKS it's
    * supposed to get. */
   FaultClear();
-  sLearningActive = 1;
   PolarityRunStart(&sLearningRun, EncoderGetPositionCounts(), POLARITY_LEARN_DURATION_TICKS);
   sLearningFailed = 0;   /* clear any stale failure from a previous attempt */
   sLearningAsymmetric = 0;
+  sLearningActive = 1;
+  __set_PRIMASK(primask);
 }
 int     AppPolarityLearnBusy(void) { return sLearningActive; }
 int     AppGetPolarityLearnFailed(void) { return sLearningFailed; }
@@ -783,7 +811,7 @@ void AppControlTick(void) {
         sLearningFailed = 1;
         sLearningAsymmetric = asymmetric;
       }
-      sLearningActive = 0;
+      EndPolarityLearn();
     }
 #ifdef ANALOG_SERVO_TWO_PHASE_DRIVE
   } else if (sCommLearningActive) {
@@ -1056,7 +1084,7 @@ void AppControlTick(void) {
        * below) while the state machine still sailed into the reverse
        * phase, making its "didn't move" measurement meaningless rather
        * than a real finding. */
-      sLearningActive = 0;
+      EndPolarityLearn();
       sLearningFailed = 1;
     }
     OutputForceSafe();

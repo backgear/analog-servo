@@ -146,6 +146,10 @@ void AppConfigDefaults(void);  /* reset in-RAM config to firmware defaults, NOT 
  * sign as the learned polarity -- Fault.c's continuous polarity check flags
  * a disagreement with this value. Non-blocking.
  *
+ * Disabling the axis aborts a running test. A second call while one runs is
+ * ignored. However it ends, any retained position move is cancelled and the
+ * position target is rebased on the encoder.
+ *
  * If the shaft never comes to rest between pulses, either direction's
  * movement is too small to trust, both move the same way, or the two
  * magnitudes are severely asymmetric (e.g. a Hall-sequencing

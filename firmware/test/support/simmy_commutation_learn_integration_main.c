@@ -522,6 +522,64 @@ int main(void) {
     return 1;
   }
 
+  /* Polarity learn: disabling aborts it, with no later pulse. */
+  FaultClear();
+  AppSetOutputTopology(OUTPUT_TOPOLOGY_ANALOG_TORQUE);
+  AppPolarityLearn();
+  for (int i = 0; i < 100; i++) AppControlTick();
+  AppSetEnabled(0);
+  if (AppPolarityLearnBusy() || !AppGetPolarityLearnFailed()) {
+    fprintf(stderr, "FAIL -- disable must abort polarity learn\n");
+    return 1;
+  }
+  for (int i = 0; i < 1000; i++) {
+    AppControlTick();
+    if (AppGetLastTorqueCommand() != 0 || sDriveEnabled) {
+      fprintf(stderr, "FAIL -- aborted polarity learn drove the motor\n");
+      return 1;
+    }
+  }
+
+  /* A whole learn on an enabled axis: shaft already turning at the start,
+   * a position move retained, and a repeated command part way through. */
+  AppSetEnabled(1);
+  AppSetPositionCmd(12345);
+  double position = sSimEncoderCounts, velocity = 30.0;
+  int previousDirection = 0, pulses = 0, pulsedWhileMoving = 0, learnTicks = 0;
+  AppPolarityLearn();
+  while (AppPolarityLearnBusy() && learnTicks < 20000) {
+    AppControlTick();
+    if (++learnTicks == 100) AppPolarityLearn();   /* must not restart the run */
+    int32_t torque = AppGetLastTorqueCommand();
+    int direction = (torque > 0) - (torque < 0);
+    if (direction && !previousDirection) {
+      pulses++;
+      if (fabs(velocity) > 0.05) pulsedWhileMoving = 1;
+    }
+    previousDirection = direction;
+    velocity += 0.2 * direction;
+    if (velocity > 0.02) velocity -= 0.02;
+    else if (velocity < -0.02) velocity += 0.02;
+    else velocity = 0;
+    position += velocity;
+    sSimEncoderCounts = (int32_t)lround(position);
+  }
+  int32_t forward = AppGetPolarityLearnMovedCounts();
+  int32_t reverse = AppGetPolarityLearnMovedCountsReverse();
+  if (AppPolarityLearnBusy() || AppGetPolarityLearnFailed() || pulses != 2 ||
+      pulsedWhileMoving || forward <= 0 || reverse >= 0 || AppGetConfig()->polaritySign != 1) {
+    fprintf(stderr, "FAIL -- polarity learn: busy=%d failed=%d pulses=%d moving=%d fwd=%ld rev=%ld\n",
+            AppPolarityLearnBusy(), AppGetPolarityLearnFailed(), pulses, pulsedWhileMoving,
+            (long)forward, (long)reverse);
+    return 1;
+  }
+  AppControlTick();
+  if (FaultIsLatched() || AppGetPositionCmd() != 0 ||
+      AppGetLastCommandedPosition() != sSimEncoderCounts) {
+    fprintf(stderr, "FAIL -- enabled axis must hold where polarity learn left it\n");
+    return 1;
+  }
+
   int stillBusy = AppCommutationLearnBusy();
   int failed = AppGetCommutationLearnFailed();
   int32_t learnedOffsetDeg = AppGetConfig()->commutationOffsetDeg;

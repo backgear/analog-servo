@@ -239,17 +239,21 @@ static void test_same_direction_movement_fails(void) {
 
 /* A symmetric motor: unit inertia plus Coulomb friction, both in
  * milli-counts per tick per tick. Returns the status that ended the run. */
-static PolarityRunStatus runOnPlant(PolarityRun *run, int friction, int *outReversedWhileMoving) {
+static PolarityRunStatus runOnPlant(PolarityRun *run, int friction, int initialVelocity,
+                                    int *outPulsedWhileMoving) {
   const int drive = 200;
   int64_t position = 0;
-  int velocity = 0;
-  *outReversedWhileMoving = 0;
+  int velocity = initialVelocity;
+  int previousDirection = 0;
+  *outPulsedWhileMoving = 0;
   PolarityRunStart(run, 0, 200);
-  for (int tick = 0; tick < 40000; tick++) {
+  for (int tick = 0; tick < 100000; tick++) {
     int direction;
     PolarityRunStatus status = PolarityRunTick(run, (int32_t)(position / 1000), &direction);
     if (status != POLARITY_RUN_BUSY) return status;
-    if (direction < 0 && velocity > 0) *outReversedWhileMoving = 1;
+    /* "At rest" allows the settle tolerance: 2 counts in 50 ticks. */
+    if (direction && !previousDirection && (velocity > 40 || velocity < -40)) *outPulsedWhileMoving = 1;
+    previousDirection = direction;
     int force = direction * drive;
     if (velocity > 0) force -= friction;
     else if (velocity < 0) force += friction;
@@ -264,11 +268,15 @@ static PolarityRunStatus runOnPlant(PolarityRun *run, int friction, int *outReve
   return POLARITY_RUN_BUSY;
 }
 
-static void test_run_coasts_to_rest_before_reversing(void) {
-  PolarityRun run;
-  int reversedWhileMoving;
-  TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, runOnPlant(&run, 20, &reversedWhileMoving));
-  TEST_ASSERT_FALSE(reversedWhileMoving);
+static void test_run_pulses_only_from_rest(void) {
+  static const int initialVelocity[] = { 0, 30000, -30000 };
+  for (unsigned i = 0; i < sizeof(initialVelocity) / sizeof(initialVelocity[0]); i++) {
+    PolarityRun run;
+    int pulsedWhileMoving;
+    TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, runOnPlant(&run, 20, initialVelocity[i], &pulsedWhileMoving));
+    TEST_ASSERT_FALSE(pulsedWhileMoving);
+    TEST_ASSERT_EQUAL(run.movedForward, -run.movedReverse);
+  }
 }
 
 /* Back-to-back pulses rejected this motor from 10% friction up. */
@@ -276,10 +284,10 @@ static void test_run_passes_symmetric_motor_with_friction(void) {
   static const int friction[] = { 2, 20, 60, 100 };
   for (unsigned i = 0; i < sizeof(friction) / sizeof(friction[0]); i++) {
     PolarityRun run;
-    int reversedWhileMoving;
+    int pulsedWhileMoving;
     int8_t sign = 0;
     int asymmetric = 0;
-    TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, runOnPlant(&run, friction[i], &reversedWhileMoving));
+    TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, runOnPlant(&run, friction[i], 0, &pulsedWhileMoving));
     TEST_ASSERT_TRUE(PolarityLearnEvaluate(run.movedForward, run.movedReverse, &sign, &asymmetric));
     TEST_ASSERT_EQUAL(1, sign);
   }
@@ -287,15 +295,32 @@ static void test_run_passes_symmetric_motor_with_friction(void) {
 
 static void test_run_gives_up_if_shaft_never_rests(void) {
   PolarityRun run;
-  int reversedWhileMoving;
-  TEST_ASSERT_EQUAL(POLARITY_RUN_NO_SETTLE, runOnPlant(&run, 0, &reversedWhileMoving));
+  int pulsedWhileMoving;
+  TEST_ASSERT_EQUAL(POLARITY_RUN_NO_SETTLE, runOnPlant(&run, 0, 0, &pulsedWhileMoving));
   TEST_ASSERT_EQUAL(0, run.movedReverse);
+}
+
+static void test_run_keeps_measurements_if_last_coast_never_ends(void) {
+  PolarityRun run;
+  PolarityRunStatus status = POLARITY_RUN_BUSY;
+  int32_t position = 0;
+  int direction, pulses = 0, previous = 0;
+  PolarityRunStart(&run, position, 200);
+  for (int tick = 0; tick < 100000 && status == POLARITY_RUN_BUSY; tick++) {
+    status = PolarityRunTick(&run, position, &direction);
+    if (direction && !previous) pulses++;
+    previous = direction;
+    position += direction ? direction : (pulses == 2 ? -1 : 0);
+  }
+  TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, status);
+  TEST_ASSERT_EQUAL(2, pulses);
 }
 
 int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_same_direction_movement_fails);
-  RUN_TEST(test_run_coasts_to_rest_before_reversing);
+  RUN_TEST(test_run_pulses_only_from_rest);
+  RUN_TEST(test_run_keeps_measurements_if_last_coast_never_ends);
   RUN_TEST(test_run_passes_symmetric_motor_with_friction);
   RUN_TEST(test_run_gives_up_if_shaft_never_rests);
   RUN_TEST(test_no_movement_fails);

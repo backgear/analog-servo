@@ -25,45 +25,49 @@ int PolarityLearnEvaluate(int32_t movedForward, int32_t movedReverse,
   return 1;
 }
 
-enum { PHASE_FORWARD, PHASE_SETTLE, PHASE_REVERSE };
+/* Even phases wait for rest, odd phases pulse. */
+enum { PHASE_REST_FIRST, PHASE_FORWARD, PHASE_REST_BETWEEN, PHASE_REVERSE, PHASE_REST_LAST };
+
+static void NextPhase(PolarityRun *run, int32_t position) {
+  run->phase++;
+  run->reference = position;
+  run->ticks = 0;
+  run->stillTicks = 0;
+}
 
 void PolarityRunStart(PolarityRun *run, int32_t position, int32_t pulseTicks) {
-  *run = (PolarityRun){ .phase = PHASE_FORWARD, .pulseTicks = pulseTicks, .reference = position };
+  *run = (PolarityRun){ .phase = PHASE_REST_FIRST, .pulseTicks = pulseTicks, .reference = position };
 }
 
 PolarityRunStatus PolarityRunTick(PolarityRun *run, int32_t position, int *outDirection) {
   *outDirection = 0;
   run->ticks++;
-  if (run->phase == PHASE_SETTLE) {
-    int32_t drift = position - run->reference;
-    if (drift > POLARITY_LEARN_SETTLE_TOLERANCE_COUNTS ||
-        drift < -POLARITY_LEARN_SETTLE_TOLERANCE_COUNTS) {
-      run->reference = position;
-      run->stillTicks = 0;
-    } else {
-      run->stillTicks++;
-    }
-    if (run->stillTicks >= POLARITY_LEARN_SETTLE_STILL_TICKS) {
-      run->phase = PHASE_REVERSE;
-      run->reference = position;
-      run->ticks = 0;
-    } else if (run->ticks >= POLARITY_LEARN_SETTLE_TIMEOUT_TICKS) {
-      return POLARITY_RUN_NO_SETTLE;
+
+  if (run->phase == PHASE_FORWARD || run->phase == PHASE_REVERSE) {
+    *outDirection = (run->phase == PHASE_FORWARD) ? 1 : -1;
+    if (run->ticks >= run->pulseTicks) {
+      if (run->phase == PHASE_FORWARD) run->movedForward = position - run->reference;
+      else                             run->movedReverse = position - run->reference;
+      NextPhase(run, position);
     }
     return POLARITY_RUN_BUSY;
   }
 
-  *outDirection = (run->phase == PHASE_FORWARD) ? 1 : -1;
-  if (run->ticks < run->pulseTicks) return POLARITY_RUN_BUSY;
-
-  if (run->phase == PHASE_FORWARD) {
-    run->movedForward = position - run->reference;
-    run->phase = PHASE_SETTLE;
+  int32_t drift = position - run->reference;
+  if (drift > POLARITY_LEARN_SETTLE_TOLERANCE_COUNTS ||
+      drift < -POLARITY_LEARN_SETTLE_TOLERANCE_COUNTS) {
     run->reference = position;
-    run->ticks = 0;
-    return POLARITY_RUN_BUSY;
+    run->stillTicks = 0;
+  } else {
+    run->stillTicks++;
   }
-  run->movedReverse = position - run->reference;
-  *outDirection = 0;
-  return POLARITY_RUN_DONE;
+  int rested = run->stillTicks >= POLARITY_LEARN_SETTLE_STILL_TICKS;
+  int timedOut = run->ticks >= POLARITY_LEARN_SETTLE_TIMEOUT_TICKS;
+  if (run->phase == PHASE_REST_LAST) {
+    /* Both measurements are in; a shaft still creeping does not void them. */
+    return (rested || timedOut) ? POLARITY_RUN_DONE : POLARITY_RUN_BUSY;
+  }
+  if (rested) NextPhase(run, position);
+  else if (timedOut) return POLARITY_RUN_NO_SETTLE;
+  return POLARITY_RUN_BUSY;
 }

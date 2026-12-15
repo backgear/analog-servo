@@ -43,20 +43,22 @@
 int PolarityLearnEvaluate(int32_t movedForward, int32_t movedReverse,
                            int8_t *outSign, int *outAsymmetric);
 
-/* The test sequence: forward pulse, coast to rest, reverse pulse. The coast
- * matters. A reverse pulse applied to a motor still spinning forward spends
- * its time braking, so its displacement says little about the reverse
- * direction and can even be positive. */
+/* The test sequence: rest, forward pulse, rest, reverse pulse, rest. Each
+ * pulse must start from a stationary shaft. A pulse applied to a moving one
+ * spends its time braking, so its displacement says little about that
+ * direction and can even have the wrong sign. The last rest lets the caller
+ * resume control without yanking a coasting shaft. */
 #define POLARITY_LEARN_SETTLE_TOLERANCE_COUNTS 2    /* encoder dither at rest */
 #define POLARITY_LEARN_SETTLE_STILL_TICKS      50   /* ~50ms within tolerance == at rest */
 #define POLARITY_LEARN_SETTLE_TIMEOUT_TICKS    30000 /* ~30s; a light flywheel can coast
-                                                       a long time. One still moving then
-                                                       (e.g. gravity load) fails the test */
+                                                       a long time. Still moving then
+                                                       (e.g. gravity load) fails the test,
+                                                       except after the last pulse */
 
 typedef enum {
   POLARITY_RUN_BUSY,
   POLARITY_RUN_DONE,      /* movedForward and movedReverse are both valid */
-  POLARITY_RUN_NO_SETTLE  /* never came to rest; movedReverse is 0 */
+  POLARITY_RUN_NO_SETTLE  /* never came to rest before a pulse */
 } PolarityRunStatus;
 
 typedef struct {
