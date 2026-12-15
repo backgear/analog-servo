@@ -52,13 +52,13 @@ int PolarityLearnEvaluate(int32_t movedForward, int32_t movedReverse,
 #define POLARITY_LEARN_SETTLE_STILL_TICKS      50   /* ~50ms within tolerance == at rest */
 #define POLARITY_LEARN_SETTLE_TIMEOUT_TICKS    30000 /* ~30s; a light flywheel can coast
                                                        a long time. Still moving then
-                                                       (e.g. gravity load) fails the test,
-                                                       except after the last pulse */
+                                                       (gravity load, output offset)
+                                                       fails the test */
 
 typedef enum {
   POLARITY_RUN_BUSY,
   POLARITY_RUN_DONE,      /* movedForward and movedReverse are both valid */
-  POLARITY_RUN_NO_SETTLE  /* never came to rest before a pulse */
+  POLARITY_RUN_NO_SETTLE  /* a wait for rest timed out */
 } PolarityRunStatus;
 
 typedef struct {

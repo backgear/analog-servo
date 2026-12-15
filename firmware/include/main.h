@@ -150,7 +150,7 @@ void AppConfigDefaults(void);  /* reset in-RAM config to firmware defaults, NOT 
  * ignored. However it ends, any retained position move is cancelled and the
  * position target is rebased on the encoder.
  *
- * If the shaft never comes to rest between pulses, either direction's
+ * If the shaft fails to come to rest before or after either pulse, either direction's
  * movement is too small to trust, both move the same way, or the two
  * magnitudes are severely asymmetric (e.g. a Hall-sequencing
  * wiring fault on an external BLDC drive -- moves fine one way, weak/dead

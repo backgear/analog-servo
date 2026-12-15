@@ -300,7 +300,7 @@ static void test_run_gives_up_if_shaft_never_rests(void) {
   TEST_ASSERT_EQUAL(0, run.movedReverse);
 }
 
-static void test_run_keeps_measurements_if_last_coast_never_ends(void) {
+static void test_run_fails_if_last_coast_never_ends(void) {
   PolarityRun run;
   PolarityRunStatus status = POLARITY_RUN_BUSY;
   int32_t position = 0;
@@ -312,7 +312,7 @@ static void test_run_keeps_measurements_if_last_coast_never_ends(void) {
     previous = direction;
     position += direction ? direction : (pulses == 2 ? -1 : 0);
   }
-  TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, status);
+  TEST_ASSERT_EQUAL(POLARITY_RUN_NO_SETTLE, status);
   TEST_ASSERT_EQUAL(2, pulses);
 }
 
@@ -320,7 +320,7 @@ int main(void) {
   UNITY_BEGIN();
   RUN_TEST(test_same_direction_movement_fails);
   RUN_TEST(test_run_pulses_only_from_rest);
-  RUN_TEST(test_run_keeps_measurements_if_last_coast_never_ends);
+  RUN_TEST(test_run_fails_if_last_coast_never_ends);
   RUN_TEST(test_run_passes_symmetric_motor_with_friction);
   RUN_TEST(test_run_gives_up_if_shaft_never_rests);
   RUN_TEST(test_no_movement_fails);

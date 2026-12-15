@@ -61,13 +61,13 @@ PolarityRunStatus PolarityRunTick(PolarityRun *run, int32_t position, int *outDi
   } else {
     run->stillTicks++;
   }
-  int rested = run->stillTicks >= POLARITY_LEARN_SETTLE_STILL_TICKS;
-  int timedOut = run->ticks >= POLARITY_LEARN_SETTLE_TIMEOUT_TICKS;
-  if (run->phase == PHASE_REST_LAST) {
-    /* Both measurements are in; a shaft still creeping does not void them. */
-    return (rested || timedOut) ? POLARITY_RUN_DONE : POLARITY_RUN_BUSY;
+  if (run->stillTicks >= POLARITY_LEARN_SETTLE_STILL_TICKS) {
+    if (run->phase == PHASE_REST_LAST) return POLARITY_RUN_DONE;
+    NextPhase(run, position);
+  } else if (run->ticks >= POLARITY_LEARN_SETTLE_TIMEOUT_TICKS) {
+    /* Also after the last pulse: a shaft that keeps turning at zero torque
+     * means an output offset or a drive that is not following commands. */
+    return POLARITY_RUN_NO_SETTLE;
   }
-  if (rested) NextPhase(run, position);
-  else if (timedOut) return POLARITY_RUN_NO_SETTLE;
   return POLARITY_RUN_BUSY;
 }
