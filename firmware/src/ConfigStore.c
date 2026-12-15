@@ -56,6 +56,16 @@ void ConfigDataSetDefaults(ConfigData *cfg) {
   cfg->commutationOffsetDeg = 0;
 }
 
+/* Some L1 parts come out of reset with OPTVERR already set, and the HAL then
+ * fails the first erase. Clear stale error flags so it reports only its own. */
+static void UnlockFlash(void) {
+  HAL_FLASH_Unlock();
+#if !defined(STM32F103xB)
+  __HAL_FLASH_CLEAR_FLAG(FLASH_FLAG_WRPERR | FLASH_FLAG_PGAERR | FLASH_FLAG_SIZERR |
+                         FLASH_FLAG_OPTVERR);
+#endif
+}
+
 int ConfigStoreSave(const ConfigData *cfg) {
   ConfigFlashRecord rec;
   memset(&rec, 0, sizeof(rec));
@@ -95,7 +105,7 @@ int ConfigStoreSave(const ConfigData *cfg) {
 
   int ok = 1;
   WatchdogBeginFlash();
-  HAL_FLASH_Unlock();
+  UnlockFlash();
 
   FLASH_EraseInitTypeDef erase = {0};
   erase.TypeErase   = FLASH_TYPEERASE_PAGES;
@@ -133,7 +143,7 @@ uint32_t ConfigStoreGetStoredVersion(void) {
 
 void ConfigStoreErase(void) {
   WatchdogBeginFlash();
-  HAL_FLASH_Unlock();
+  UnlockFlash();
   FLASH_EraseInitTypeDef erase = {0};
   erase.TypeErase   = FLASH_TYPEERASE_PAGES;
   erase.PageAddress = CONFIG_FLASH_PAGE_ADDR;
