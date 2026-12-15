@@ -92,6 +92,7 @@ small low-voltage motor directly from its DAC (see the examples below).
 pio test -d firmware -e native
 pio run -d firmware -e analog_servo       # NUCLEO-L152RE
 pio run -d firmware -e analog_servo_f103  # STM32F103C8T6
+pio run -d firmware -e analog_servo_l152_small  # L152, 32K RAM, 128K or 256K flash
 python -m unittest discover -s tools -p 'test_*.py' -v
 ```
 

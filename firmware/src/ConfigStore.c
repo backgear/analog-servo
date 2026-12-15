@@ -8,9 +8,10 @@
 #include "main.h"
 #include "Output.h"   /* TORQUE_FULL_SCALE for the default clamp values */
 
-#if defined(STM32F103xB)
-/* The linker reserves the last 1 KiB page, outside the code region. Use
- * its address directly; no probing or reliance on undocumented flash. */
+#if defined(STM32F103xB) || defined(ANALOG_SERVO_L152_SMALL)
+/* The linker reserves the config page (F103 1 KiB, L1 256 B) outside the
+ * code region. Use its address directly; no probing or reliance on
+ * undocumented flash. */
 extern const uint8_t __config_flash_start;
 #define CONFIG_FLASH_PAGE_ADDR ((uint32_t)(uintptr_t)&__config_flash_start)
 #else

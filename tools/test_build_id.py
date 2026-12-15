@@ -64,10 +64,11 @@ class ElfBuildIdTests(unittest.TestCase):
             self.assertLess(len(image), 512 * 1024, str(elf))
             self.assertIn(whole, image, str(elf))
 
-    def test_f103_build_id_fits_before_config_on_both_sizes(self):
+    def test_build_id_fits_before_config_page(self):
         """The reader follows linker symbols, not a flash-size-dependent offset."""
         for env, config_start in (('analog_servo_f103', 0x0800FC00),
-                                  ('analog_servo_f103_128k', 0x0801FC00)):
+                                  ('analog_servo_f103_128k', 0x0801FC00),
+                                  ('analog_servo_l152_small', 0x0801FF00)):
             with self.subTest(env=env):
                 path = build_id.FIRMWARE_DIR / '.pio/build' / env / 'firmware.elf'
                 if not path.exists():
