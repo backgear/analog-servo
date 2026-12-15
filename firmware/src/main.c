@@ -931,7 +931,6 @@ void AppControlTick(void) {
   } else if (sEnabled && !FaultIsLatched()) {
     int32_t positionTarget;
     int64_t referenceVelocityQ8 = 0;
-    int positionTrajectoryActive = 0;
     /* hwEnableAsserted (above) is independent of axis.enabled -- when
      * deasserted, this branch still runs; it just overrides the target fed
      * into the cascade, so Control.c keeps running and smoothly
@@ -964,19 +963,21 @@ void AppControlTick(void) {
       if (sMotionLastCycles > sMotionEvalCyclesMax) sMotionEvalCyclesMax = sMotionLastCycles;
       if (!motionOk || sMotionLastCycles >= SYSCLK_HZ/1000U) FaultTrajectoryError();
       const Motion *active = MotionQueueActive(&sMotionQueue);
-      positionTrajectoryActive = active->positionMode;
       referenceVelocityQ8 = MotionVelocityQ8(active);
       sLastCommandedVelocity = (int32_t)(referenceVelocityQ8/256);
       referenceVelocityQ8 = referenceVelocityQ8 *
-          (positionTrajectoryActive ? sConfig.positionMoveFeedforwardQ8 : 256)/256;
+          (active->positionMode ? sConfig.positionMoveFeedforwardQ8 : 256)/256;
       sPositionTargetAccum = MotionPositionCounts(active);
       positionTarget = sPositionTargetAccum;
       sLastCommandedPosition = positionTarget;
     }
     ControlSetTorqueScale(CONTROL_TORQUE_SCALE_FULL_Q8);
     int32_t positionActual = EncoderGetPositionCounts();
-    torqueCommand = ControlTickWithReferenceLimitQ8(positionTarget, positionActual, velocityActual,
-        referenceVelocityQ8, positionTrajectoryActive ? CommandVelocityLimit() : sConfig.velocityClamp, dtCycles);
+    /* trajectory.velocity_limit bounds the reference, not this target: capping
+     * the target there too leaves the position loop no room to close a lag
+     * while cruising. velocity.limit still bounds it. */
+    torqueCommand = ControlTickWithReferenceQ8(positionTarget, positionActual, velocityActual,
+        referenceVelocityQ8, dtCycles);
     if (sConfig.polarityLearned) torqueCommand *= sConfig.polaritySign;
 #ifdef ANALOG_SERVO_HAS_AUTOTUNE
     /* Near-passive observer -- sees the same already-polarity-corrected
