@@ -141,13 +141,14 @@ int  AppConfigLoad(void);      /* 0 ok (also applies gains/clamps to Control.c/F
 void AppConfigDefaults(void);  /* reset in-RAM config to firmware defaults, NOT persisted */
 
 /* One-time bench/commissioning step: commands a brief known test torque in
- * EACH direction in turn (bypassing the normal control cascade), observes
- * the encoder's movement both times, and records the forward direction's
+ * EACH direction in turn (bypassing the normal control cascade), coasting
+ * to rest between them, observes the encoder's movement both times, and records the forward direction's
  * sign as the learned polarity -- Fault.c's continuous polarity check flags
  * a disagreement with this value. Non-blocking.
  *
- * If either direction's observed movement is too small to trust, or the two
- * directions' magnitudes are severely asymmetric (e.g. a Hall-sequencing
+ * If the shaft never comes to rest between pulses, either direction's
+ * movement is too small to trust, both move the same way, or the two
+ * magnitudes are severely asymmetric (e.g. a Hall-sequencing
  * wiring fault on an external BLDC drive -- moves fine one way, weak/dead
  * the other), the attempt is rejected: polarityLearned/polaritySign are left
  * untouched and AppGetPolarityLearnFailed() reports 1 (with

@@ -30,7 +30,7 @@
 
 /* Returns 1 (learned; *outSign set to +1 or -1 from movedForward's
  * direction) only if BOTH |movedForward| and |movedReverse| are >=
- * POLARITY_LEARN_MIN_MOVEMENT_COUNTS AND the two magnitudes aren't severely
+ * POLARITY_LEARN_MIN_MOVEMENT_COUNTS, the two have opposite signs, AND the two magnitudes aren't severely
  * asymmetric (see POLARITY_LEARN_ASYMMETRY_PERCENT); else 0 (*outSign left
  * untouched -- the caller must not treat it as valid, and must not overwrite
  * any previously-learned polaritySign on a failed attempt).
@@ -42,5 +42,37 @@
  * "moves, but one direction is suspiciously weak" for diagnostics. */
 int PolarityLearnEvaluate(int32_t movedForward, int32_t movedReverse,
                            int8_t *outSign, int *outAsymmetric);
+
+/* The test sequence: forward pulse, coast to rest, reverse pulse. The coast
+ * matters. A reverse pulse applied to a motor still spinning forward spends
+ * its time braking, so its displacement says little about the reverse
+ * direction and can even be positive. */
+#define POLARITY_LEARN_SETTLE_TOLERANCE_COUNTS 2    /* encoder dither at rest */
+#define POLARITY_LEARN_SETTLE_STILL_TICKS      50   /* ~50ms within tolerance == at rest */
+#define POLARITY_LEARN_SETTLE_TIMEOUT_TICKS    30000 /* ~30s; a light flywheel can coast
+                                                       a long time. One still moving then
+                                                       (e.g. gravity load) fails the test */
+
+typedef enum {
+  POLARITY_RUN_BUSY,
+  POLARITY_RUN_DONE,      /* movedForward and movedReverse are both valid */
+  POLARITY_RUN_NO_SETTLE  /* never came to rest; movedReverse is 0 */
+} PolarityRunStatus;
+
+typedef struct {
+  int     phase;
+  int32_t pulseTicks;
+  int32_t ticks;       /* elapsed in the current phase */
+  int32_t stillTicks;
+  int32_t reference;   /* pulse start position, or the settle anchor */
+  int32_t movedForward;
+  int32_t movedReverse;
+} PolarityRun;
+
+void PolarityRunStart(PolarityRun *run, int32_t position, int32_t pulseTicks);
+
+/* Call once per control tick. Sets *outDirection to the pulse to apply this
+ * tick: +1, -1, or 0 while coasting. */
+PolarityRunStatus PolarityRunTick(PolarityRun *run, int32_t position, int *outDirection);
 
 #endif /* POLARITY_H */

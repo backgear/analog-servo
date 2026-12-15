@@ -7,7 +7,8 @@
  * defaulting the sign to +1 -- and also rejects a pair of movements that are
  * both individually large enough but severely asymmetric (e.g. a
  * Hall-sequencing wiring fault on an external BLDC drive: moves fine one
- * way, weak/dead the other).
+ * way, weak/dead the other), or a pair that moved the same way. PolarityRun is
+ * checked against a small inertia-plus-friction motor.
  * Run: pio test -e native
  */
 #include <unity.h>
@@ -168,7 +169,7 @@ static void test_at_threshold_succeeds(void) {
   int8_t sign = 0;
   int asymmetric = 0;
   TEST_ASSERT_TRUE(PolarityLearnEvaluate(POLARITY_LEARN_MIN_MOVEMENT_COUNTS,
-                                          POLARITY_LEARN_MIN_MOVEMENT_COUNTS, &sign, &asymmetric));
+                                          -POLARITY_LEARN_MIN_MOVEMENT_COUNTS, &sign, &asymmetric));
   TEST_ASSERT_EQUAL_INT(1, sign);
   TEST_ASSERT_FALSE(asymmetric);
 }
@@ -228,8 +229,75 @@ static void test_asymmetry_at_exactly_20_percent_succeeds(void) {
   TEST_ASSERT_EQUAL_INT(1, sign);
 }
 
+static void test_same_direction_movement_fails(void) {
+  int8_t sign = 0;
+  int asymmetric = 1;
+  TEST_ASSERT_FALSE(PolarityLearnEvaluate(100, 100, &sign, &asymmetric));
+  TEST_ASSERT_FALSE(asymmetric);
+  TEST_ASSERT_EQUAL(0, sign);
+}
+
+/* A symmetric motor: unit inertia plus Coulomb friction, both in
+ * milli-counts per tick per tick. Returns the status that ended the run. */
+static PolarityRunStatus runOnPlant(PolarityRun *run, int friction, int *outReversedWhileMoving) {
+  const int drive = 200;
+  int64_t position = 0;
+  int velocity = 0;
+  *outReversedWhileMoving = 0;
+  PolarityRunStart(run, 0, 200);
+  for (int tick = 0; tick < 40000; tick++) {
+    int direction;
+    PolarityRunStatus status = PolarityRunTick(run, (int32_t)(position / 1000), &direction);
+    if (status != POLARITY_RUN_BUSY) return status;
+    if (direction < 0 && velocity > 0) *outReversedWhileMoving = 1;
+    int force = direction * drive;
+    if (velocity > 0) force -= friction;
+    else if (velocity < 0) force += friction;
+    else if (force > friction) force -= friction;
+    else if (force < -friction) force += friction;
+    else force = 0;
+    int next = velocity + force;
+    if (direction == 0 && (int64_t)next * velocity < 0) next = 0;
+    velocity = next;
+    position += velocity;
+  }
+  return POLARITY_RUN_BUSY;
+}
+
+static void test_run_coasts_to_rest_before_reversing(void) {
+  PolarityRun run;
+  int reversedWhileMoving;
+  TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, runOnPlant(&run, 20, &reversedWhileMoving));
+  TEST_ASSERT_FALSE(reversedWhileMoving);
+}
+
+/* Back-to-back pulses rejected this motor from 10% friction up. */
+static void test_run_passes_symmetric_motor_with_friction(void) {
+  static const int friction[] = { 2, 20, 60, 100 };
+  for (unsigned i = 0; i < sizeof(friction) / sizeof(friction[0]); i++) {
+    PolarityRun run;
+    int reversedWhileMoving;
+    int8_t sign = 0;
+    int asymmetric = 0;
+    TEST_ASSERT_EQUAL(POLARITY_RUN_DONE, runOnPlant(&run, friction[i], &reversedWhileMoving));
+    TEST_ASSERT_TRUE(PolarityLearnEvaluate(run.movedForward, run.movedReverse, &sign, &asymmetric));
+    TEST_ASSERT_EQUAL(1, sign);
+  }
+}
+
+static void test_run_gives_up_if_shaft_never_rests(void) {
+  PolarityRun run;
+  int reversedWhileMoving;
+  TEST_ASSERT_EQUAL(POLARITY_RUN_NO_SETTLE, runOnPlant(&run, 0, &reversedWhileMoving));
+  TEST_ASSERT_EQUAL(0, run.movedReverse);
+}
+
 int main(void) {
   UNITY_BEGIN();
+  RUN_TEST(test_same_direction_movement_fails);
+  RUN_TEST(test_run_coasts_to_rest_before_reversing);
+  RUN_TEST(test_run_passes_symmetric_motor_with_friction);
+  RUN_TEST(test_run_gives_up_if_shaft_never_rests);
   RUN_TEST(test_no_movement_fails);
   RUN_TEST(test_tiny_jitter_fails);
   RUN_TEST(test_one_direction_below_threshold_fails_not_asymmetric);
